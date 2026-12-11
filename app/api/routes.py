@@ -10,13 +10,12 @@ from langgraph.types import Command
 from sse_starlette.sse import EventSourceResponse
 
 import app as app_pkg
-from app import agents, api, ingestion, llm, mcp_server, memory, retrieval, security, tools
 from app.agents.supervisor import heuristic_route
 from app.api.deps import current_principal, require_role
 from app.api.schemas import ChaosRequest, ChatRequest, FeedbackRequest, LoginRequest, ResumeRequest, TokenResponse
 from app.core import chaos
 from app.core.config import get_settings
-from app.core.modules import check_compatibility
+from app.core.modules import check_compatibility, registry as module_registry
 from app.core.logging import get_logger
 from app.core.observability import send_feedback, tracer_callbacks
 from app.memory.store import get_memory
@@ -191,8 +190,7 @@ async def health(request: Request):
     s = get_settings()
     return {
         "status": "ok",
-        "modules": {m.__name__.split(".")[-1]: m.__version__ for m in
-                    (agents, retrieval, ingestion, security, tools, memory, llm, mcp_server, api)},
+        "modules": {name: meta["version"] for name, meta in module_registry().items()},
         "llm_provider": s.llm_provider, "vector_backend": s.vector_backend, "embedding_provider": s.embedding_provider,
         "tracing": bool(tracer_callbacks()), "mcp_transport": s.mcp_transport, "active_faults": chaos.active(),
         "module_compatibility": check_compatibility() or "ok",
