@@ -1,0 +1,11 @@
+# agents changelog
+
+## 1.1.0 (2026-12-11)
+
+- feat(versioning): module version checks, per-module changelogs and compatibility rules
+- feat(ingestion): NAS document source with folder-based access classification
+- feat(security): fail-closed security nodes and guarded streaming
+- feat(agents): readable formatting of tool results in deterministic answer mode
+- feat(api,ui): FastAPI SSE gateway and Streamlit chat with live agent activity panel
+- feat(agents): LangGraph multi-agent orchestration with RLM research and HITL
+- chore: project skeleton, typed settings, structured logging, error taxonomy
