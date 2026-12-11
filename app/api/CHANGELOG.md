@@ -1,5 +1,9 @@
 # api changelog
 
+## 1.1.1 (2026-12-11)
+
+- fix(api): health lists every registered module including core
+
 ## 1.1.0 (2026-12-11)
 
 - feat(versioning): module version checks, per-module changelogs and compatibility rules
