@@ -19,7 +19,10 @@ from app.core.logging import get_logger
 log = get_logger("agents")
 
 
-def node(name: str, description: str):
+def node(name: str, description: str, critical: bool = False):
+    """critical=True: a security node fails CLOSED - its exception aborts the turn
+    (the user gets a generic error) instead of letting the graph continue without
+    the check. Non-critical agents fail soft and the graph degrades around them."""
     def deco(fn):
         @functools.wraps(fn)
         async def wrapper(state, *args, **kwargs):
@@ -31,7 +34,11 @@ def node(name: str, description: str):
             except GraphBubbleUp:
                 raise  # human-in-the-loop interrupts must propagate
             except Exception as exc:
-                log.exception("agent.failed", agent=name)
+                log.exception("agent.failed", agent=name, critical=critical)
+                if critical:
+                    emit("error", f"{name} failed - security check unavailable, request stopped (fail-closed)",
+                         node=name)
+                    raise
                 emit("error", f"{name} failed: {type(exc).__name__}", node=name, error=str(exc)[:300])
                 update = {
                     "errors": [*state.get("errors", []), {"agent": name, "error": f"{type(exc).__name__}: {exc}"[:300]}],

@@ -69,3 +69,37 @@ async def test_mcp_outage_degrades():
     chaos.enable("mcp")
     state, _, _, _ = await run("analyst", "What is the status of the card switch service?")
     assert "mcp" in state["degraded"] and state["answer"]
+
+
+async def test_security_nodes_fail_closed(monkeypatch):
+    """If the validator itself breaks, the unvalidated draft must never reach the user."""
+    import pytest
+
+    import app.agents.response_agent as ra
+
+    def boom(*a, **k):
+        raise RuntimeError("guardrail crashed")
+
+    monkeypatch.setattr(ra, "check_output", boom)
+    with pytest.raises(RuntimeError):
+        await run("viewer", "What does the certificate rotation runbook say?")
+
+
+async def test_non_critical_agent_fails_soft(monkeypatch):
+    import app.agents.retrieval_agent as rag
+
+    async def boom(*a, **k):
+        raise RuntimeError("retrieval crashed")
+
+    monkeypatch.setattr(rag, "execute", boom)
+    state, _, _, _ = await run("viewer", "What does the certificate rotation runbook say?")
+    assert any(e["agent"] == "retrieval_agent" for e in state["errors"]) and state["answer"]
+
+
+async def test_stream_is_redacted_before_validation(monkeypatch):
+    import app.agents.response_agent as ra
+
+    monkeypatch.setattr(ra, "heuristic_answer", lambda s: "Use card 4111 1111 1111 1111 to pay.\nDone.")
+    _, events, _, _ = await run("viewer", "hello there friend, what is the remote work policy?")
+    streamed = "".join(e["text"] for e in events if e.get("type") == "token")
+    assert "4111" not in streamed and "REDACTED" in streamed
