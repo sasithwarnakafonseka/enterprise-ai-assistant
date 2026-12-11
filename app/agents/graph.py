@@ -31,7 +31,7 @@ from app.agents.supervisor import dispatch, supervisor
 from app.agents.tools_agent import human_approval, tools_agent
 
 AGENTS = {"retrieval_agent": retrieval_agent, "research_agent": research_agent, "tools_agent": tools_agent}
-__version__ = "1.0.0"
+
 
 
 def build_graph(checkpointer=None):
