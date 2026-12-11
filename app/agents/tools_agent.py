@@ -127,7 +127,7 @@ async def tools_agent(state: AgentState) -> dict:
             "degraded": degraded, "completed": [*state.get("completed", []), "tools"]}
 
 
-@node("human_approval", "waiting for a human decision on a privileged action")
+@node("human_approval", "waiting for a human decision on a privileged action", critical=True)
 async def human_approval(state: AgentState) -> dict:
     pending = state["pending_approval"]
     user = state["user"]

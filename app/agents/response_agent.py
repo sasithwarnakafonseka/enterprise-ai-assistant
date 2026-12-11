@@ -13,7 +13,8 @@ from app.core.events import emit, emit_token
 from app.llm.provider import get_llm
 from app.memory.store import get_memory
 from app.security.content_guard import spotlight
-from app.security.guardrails import check_output
+from app.security.guardrails import CANARY, check_output
+from app.security.redaction import redact
 
 DEGRADED_NOTES = {
     "vector_db": "The primary vector database was unavailable; results come from the local fallback index.",
@@ -140,10 +141,22 @@ async def response_agent(state: AgentState) -> dict:
     messages = [SystemMessage(system_prompt()), *history, HumanMessage(prompt)]
     emit("node", "Generating response", node="response_agent", attempt=state.get("attempts", 0) + 1)
     chunks, model = [], "heuristic"
+    # Streaming guard: tokens reach the user only in whole lines/sentences, after
+    # secret/PII redaction, and the stream stops at once if the canary appears.
+    sent, leaked = 0, False
     async for piece, label in get_llm().stream("final_answer", messages, heuristic=lambda: heuristic_answer(state)):
         chunks.append(piece)
         model = label
-        emit_token(piece)
+        full = "".join(chunks)
+        if leaked or CANARY in full:
+            leaked = True
+            continue
+        cut = max(full.rfind("\n"), full.rfind(". ")) + 1
+        if cut > sent:
+            emit_token(redact(full[sent:cut]))
+            sent = cut
+    if not leaked:
+        emit_token(redact("".join(chunks)[sent:]))
     degraded = list(state.get("degraded", []))
     if model == "heuristic" and get_settings().llm_provider != "fake":
         degraded.append("llm")
@@ -151,7 +164,7 @@ async def response_agent(state: AgentState) -> dict:
             "degraded": degraded}
 
 
-@node("validator", "checking citations, clearance, leakage, PII and brand policy")
+@node("validator", "checking citations, clearance, leakage, PII and brand policy", critical=True)
 async def validator(state: AgentState) -> dict:
     evidence = {e["id"]: e["metadata"] for e in state.get("evidence", [])}
     requires = state.get("intent") in ("knowledge_qa", "deep_research", "analytics") and bool(evidence)

@@ -12,7 +12,7 @@ from app.security.audit import get_audit
 from app.security.guardrails import validate_input
 
 
-@node("input_guard", "validating input and scanning for prompt injection")
+@node("input_guard", "validating input and scanning for prompt injection", critical=True)
 async def input_guard(state: AgentState) -> dict:
     try:
         check = validate_input(state["question"])
