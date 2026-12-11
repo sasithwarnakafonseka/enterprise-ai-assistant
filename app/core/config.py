@@ -4,7 +4,9 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field
+import secrets
+
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -21,6 +23,13 @@ class Settings(BaseSettings):
     llm_model_fast: str = "claude-haiku-5-5"
     llm_fallback_model: str = "gpt-4o-mini"
     llm_timeout_seconds: float = 60.0
+    # on-premises / self-hosted (OpenAI-compatible: vLLM, Ollama, LM Studio, TGI)
+    onprem_base_url: str = ""
+    onprem_api_key: str = ""
+    onprem_model_primary: str = "llama3.1:70b"
+    onprem_model_fast: str = "llama3.1:8b"
+    onprem_embedding_model: str = "nomic-embed-text"
+    onprem_embedding_dim: int = 768
 
     # Retrieval
     embedding_provider: str = "pinecone"
@@ -64,6 +73,18 @@ class Settings(BaseSettings):
 
     api_url: str = "http://localhost:8000"
     log_level: str = "INFO"
+
+    environment: str = "development"
+
+    @model_validator(mode="after")
+    def _secure_defaults(self) -> "Settings":
+        # Never run with a weak/default signing key: refuse in production,
+        # generate an ephemeral random key in development.
+        if self.jwt_secret in ("", "change-me-in-production") or len(self.jwt_secret) < 32:
+            if self.environment == "production":
+                raise ValueError("JWT_SECRET must be set to >= 32 random characters in production")
+            self.jwt_secret = secrets.token_urlsafe(48)
+        return self
 
     def bucket(self, role: str) -> tuple[float, float]:
         raw = getattr(self, f"rate_limit_{role}", "10,0.1")

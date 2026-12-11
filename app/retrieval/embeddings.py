@@ -89,10 +89,24 @@ class OpenAIEmbedder:
         return await self.client.aembed_query(text)
 
 
+class OnPremEmbedder(OpenAIEmbedder):
+    """Self-hosted embeddings via an OpenAI-compatible endpoint (Ollama, vLLM, TEI)."""
+
+    def __init__(self, base_url: str, model: str, dimension: int, api_key: str = ""):
+        from langchain_openai import OpenAIEmbeddings
+
+        self.name, self.dimension = f"onprem/{model}", dimension
+        self.client = OpenAIEmbeddings(model=model, base_url=base_url, api_key=api_key or "not-needed",
+                                       check_embedding_ctx_length=False)
+
+
 def get_embedder() -> Embedder:
+    """Provider registry: switch with EMBEDDING_PROVIDER, no code changes."""
     s = get_settings()
     if s.embedding_provider == "pinecone" and s.pinecone_api_key:
         return PineconeEmbedder(s.pinecone_api_key)
     if s.embedding_provider == "openai" and s.openai_api_key:
         return OpenAIEmbedder(s.openai_api_key)
+    if s.embedding_provider == "onprem" and s.onprem_base_url:
+        return OnPremEmbedder(s.onprem_base_url, s.onprem_embedding_model, s.onprem_embedding_dim, s.onprem_api_key)
     return HashingEmbedder()
