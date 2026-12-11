@@ -81,8 +81,8 @@ class LongTermMemory:
                                 (run_id, user_id, session_id, score, comment[:500], time.time()))
 
     async def forget_user(self, user_id: str) -> None:
-        for table in ("facts", "interactions"):
-            await asyncio.to_thread(self._exec, f"DELETE FROM {table} WHERE user_id = ?", (user_id,))
+        await asyncio.to_thread(self._exec, "DELETE FROM facts WHERE user_id = ?", (user_id,))
+        await asyncio.to_thread(self._exec, "DELETE FROM interactions WHERE user_id = ?", (user_id,))
 
     # ------------------------------------------------------------ reads
     def _query(self, sql: str, params: tuple) -> list[tuple]:

@@ -36,7 +36,7 @@ class HashingEmbedder:
         feats = toks + [f"{a}_{b}" for a, b in zip(toks, toks[1:])]
         for f in feats:
             h = zlib.crc32(f.encode())
-            sign = 1.0 if hashlib.md5(f.encode()).digest()[0] & 1 else -1.0
+            sign = 1.0 if hashlib.md5(f.encode(), usedforsecurity=False).digest()[0] & 1 else -1.0
             v[h % self.dimension] += sign
         n = math.sqrt(sum(x * x for x in v)) or 1.0
         return [x / n for x in v]

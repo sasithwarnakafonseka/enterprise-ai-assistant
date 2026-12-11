@@ -59,6 +59,7 @@ class Settings(BaseSettings):
     # MCP / tools
     mcp_transport: str = "stdio"
     mcp_http_url: str = "http://localhost:8001/mcp"
+    mcp_service_token: str = ""
     tool_timeout_seconds: float = 20.0
 
     # RLM
