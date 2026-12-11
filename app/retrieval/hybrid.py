@@ -16,6 +16,7 @@ from functools import lru_cache
 
 from langsmith import traceable
 
+from app.core import chaos
 from app.core.config import get_settings
 from app.core.errors import VectorStoreError
 from app.core.events import emit
@@ -88,8 +89,10 @@ class HybridRetriever:
 
         backend, degraded, notes = "local", False, []
         hits: list[Hit] = []
-        if self.remote is not None:
+        if self.remote is not None or chaos.is_active("vector_db"):
             try:
+                if self.remote is None:  # lets the outage drill run without a Pinecone key
+                    raise VectorStoreError("simulated Pinecone outage (chaos mode)")
                 dense = await self.embedder.embed_query(query)
                 results = await asyncio.gather(*[
                     self.remote.query(dense, sparse, namespace=ns, top_k=candidates, flt=filters,
