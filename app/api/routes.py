@@ -170,6 +170,11 @@ async def feedback_stats(p: Principal = Depends(require_role(Role.ADMIN, Role.AN
     return await get_memory().feedback_stats()
 
 
+@router.get("/", include_in_schema=False)
+async def root():
+    return {"service": "Enterprise AI Assistant API", "ui": "http://localhost:8501", "docs": "/docs", "health": "/health"}
+
+
 @router.get("/health", tags=["ops"])
 async def health(request: Request):
     s = get_settings()
