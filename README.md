@@ -38,6 +38,11 @@ python scripts/ingest.py      # builds the local index + upserts to Pinecone
 uvicorn app.main:app --port 8000
 streamlit run ui/streamlit_app.py      # http://localhost:8501
 ```
+**One command (runs MCP, API and UI as three separate services):**
+```bash
+./scripts/run_local.sh
+```
+
 No keys? Set `LLM_PROVIDER=fake VECTOR_BACKEND=local EMBEDDING_PROVIDER=local` and the whole system runs offline with deterministic fallbacks.
 
 **Docker (distributed)**
