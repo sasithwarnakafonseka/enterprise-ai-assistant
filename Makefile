@@ -7,10 +7,15 @@ PIP   := $(VENV)/bin/pip
 STAMP := $(VENV)/.requirements.stamp
 
 .DEFAULT_GOAL := help
-.PHONY: help run setup env redis versions test ingest sync-nas release tags check up down clean prod-init prod-check prod-up prod-ingest prod-logs prod-down
+.PHONY: help dev run setup env redis versions test ingest sync-nas release tags check up down clean prod-init prod-check prod-up prod-ingest prod-logs prod-down
 
 help: ## list commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
+
+dev: setup env redis versions check test ## DEVELOPMENT, all in one go: set up, check, test, index, run everything
+	@$(PY) scripts/ingest.py --local >/dev/null && echo "index rebuilt"
+	@[ -z "$$NAS_PATH$$NAS_SMB_SERVER" ] || $(PY) scripts/sync_nas.py --no-reindex
+	@source $(VENV)/bin/activate && ./scripts/run_local.sh
 
 run: setup env redis versions ## set up (first time) and run Redis, MCP, API and UI
 	@source $(VENV)/bin/activate && ./scripts/run_local.sh

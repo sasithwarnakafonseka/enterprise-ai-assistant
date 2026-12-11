@@ -39,7 +39,8 @@ It creates the virtual environment, installs dependencies when they change, writ
 
 | Command | What it does |
 |---|---|
-| `make run` | set up (first time) and run all services |
+| `make dev` | **development, all in one go**: set up, version checks, tests, rebuild index, NAS sync (if configured), run all services |
+| `make run` | set up (first time) and run all services (skips tests) |
 | `make test` | run the test suite |
 | `make versions` | refresh the module version table in this README |
 | `make release m=retrieval v=1.2.0` | release one module (version, changelog, tests, tag) |
