@@ -17,6 +17,24 @@ Each package under `app/` is a module with its own `__version__`, its own owner 
 
 Live versions are reported by `GET /health` and shown in the UI sidebar.
 
+## Current releases
+Run `python scripts/module_versions.py list` for the live list, or open `GET /health`. Each module's history is in `app/<module>/CHANGELOG.md`.
+
+## Releasing a module
+```bash
+./scripts/release_module.sh retrieval 1.2.0
+```
+1. Refuses a version that is not higher than the current one, or a tag that already exists.
+2. Bumps `app/retrieval/__init__.py`.
+3. Writes `app/retrieval/CHANGELOG.md` from the commits that touched the module since its last tag.
+4. Checks every module's declared requirements still hold.
+5. Runs the tests, then commits `release(retrieval): v1.2.0` and tags `retrieval/v1.2.0`.
+
+## Guard rails
+* **CI version check (pull requests):** if a module's code changed but its version did not go up, the build fails and names the release command to run (`scripts/module_versions.py check`).
+* **Compatibility rules:** a module declares what it needs, for example `REQUIRES = {"security": ">=1.1.0"}` in `app/api/__init__.py`. CI checks them on every push. The API refuses to start with an incompatible set, and `/health` reports `module_compatibility`.
+* **Semantic versioning:** a contract change is a major bump, a new capability is minor, and a fix is a patch.
+
 ## Rules
 1. **Semantic versioning per module**: a contract change is a major bump, a new capability is minor, and a fix is a patch.
 2. **Cross-module imports only through the contract** listed above. Internals can change freely.
