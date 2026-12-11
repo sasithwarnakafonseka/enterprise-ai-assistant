@@ -1,0 +1,12 @@
+# retrieval changelog
+
+## 1.1.0 (2026-12-11)
+
+- feat(versioning): module version checks, per-module changelogs and compatibility rules
+- feat(ingestion): NAS document source with folder-based access classification
+- docs,ops: architecture diagram, security/memory/model/module docs, demo script, docker compose, CI
+- test: security, retrieval, agent graph and API test suite (39 tests, fully offline)
+- feat(api,ui): FastAPI SSE gateway and Streamlit chat with live agent activity panel
+- feat(security): auth, RBAC, sandbox, guardrails, redaction, audit chain, rate limiting
+- feat(retrieval): mock bank corpus, section chunking, BM25 sparse + dense hybrid search
+- chore: project skeleton, typed settings, structured logging, error taxonomy
