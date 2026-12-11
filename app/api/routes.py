@@ -21,7 +21,7 @@ from app.core.observability import send_feedback, tracer_callbacks
 from app.memory.store import get_memory
 from app.security.audit import get_audit
 from app.security.auth import Principal, authenticate, issue_token, revoke, revoke_user
-from app.security.sessions import fingerprint
+from app.security.sessions import fingerprint, sessions
 from app.security.guardrails import CITATION_RE
 from app.security.rate_limit import limiter
 from app.security.rbac import Role
@@ -194,5 +194,6 @@ async def health(request: Request):
                     (agents, retrieval, security, tools, memory, llm, mcp_server, api)},
         "llm_provider": s.llm_provider, "vector_backend": s.vector_backend, "embedding_provider": s.embedding_provider,
         "tracing": bool(tracer_callbacks()), "mcp_transport": s.mcp_transport, "active_faults": chaos.active(),
+        "session_store": type(sessions.store).__name__, "rate_limit_store": type(limiter.store).__name__,
         "app": getattr(app_pkg, "__version__", "1.0.0"),
     }
