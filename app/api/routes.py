@@ -20,7 +20,8 @@ from app.core.logging import get_logger
 from app.core.observability import send_feedback, tracer_callbacks
 from app.memory.store import get_memory
 from app.security.audit import get_audit
-from app.security.auth import Principal, authenticate, issue_token, revoke
+from app.security.auth import Principal, authenticate, issue_token, revoke, revoke_user
+from app.security.sessions import fingerprint
 from app.security.guardrails import CITATION_RE
 from app.security.rate_limit import limiter
 from app.security.rbac import Role
@@ -50,7 +51,8 @@ async def login(body: LoginRequest, request: Request):
         await get_audit().record(body.username, "-", "login", "failed", ip=ip)
         raise
     await get_audit().record(p.user_id, p.role.value, "login", "success", ip=ip)
-    return TokenResponse(access_token=issue_token(p), user=p.as_dict())
+    token = issue_token(p, fingerprint(request.headers.get("user-agent")))
+    return TokenResponse(access_token=token, user=p.as_dict())
 
 
 @router.post("/auth/logout", tags=["auth"])
@@ -163,6 +165,14 @@ async def set_chaos(body: ChaosRequest, p: Principal = Depends(require_role(Role
         chaos.disable(body.fault)
     await get_audit().record(p.user_id, p.role.value, "chaos", "changed", fault=body.fault, enabled=body.enabled)
     return {"active_faults": chaos.active()}
+
+
+@router.post("/admin/sessions/{user_id}/revoke", tags=["admin"])
+async def revoke_sessions(user_id: str, p: Principal = Depends(require_role(Role.ADMIN))):
+    """Immediately sign a user out everywhere (e.g. a lost laptop or a role change)."""
+    ended = revoke_user(user_id)
+    await get_audit().record(p.user_id, p.role.value, "sessions_revoked", "success", target=user_id, ended=ended)
+    return {"user_id": user_id, "sessions_ended": ended}
 
 
 @router.get("/admin/feedback", tags=["admin"])
