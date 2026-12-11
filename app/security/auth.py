@@ -3,9 +3,12 @@
 * passwords stored only as PBKDF2-SHA256 hashes (210k iterations, per-user salt)
 * constant-time comparison, generic error message (no user enumeration)
 * brute-force lockout: 5 failures -> 5 minute lock per username
-* short-lived HS256 JWT with iss/aud/exp/iat/jti claims; role is read ONLY
-  from the verified token, never from the request body or the conversation
-* revocation list for logout (jti deny-list)
+* AUTH_MODE=session (default): server-side sessions - the client holds only an
+  opaque random id; user, role and expiry live on the server (sessions.py)
+* AUTH_MODE=jwt: short-lived HS256 JWT with iss/aud/exp/iat/jti claims + jti
+  deny-list (useful when a separate identity provider issues tokens)
+* in both modes the role comes ONLY from the server's user store / verified
+  token, never from the request body or the conversation
 
 Swap point: replace `USERS` + `authenticate()` with Keycloak/OIDC token
 verification; the rest of the system only consumes `Principal`.
@@ -24,6 +27,7 @@ import jwt
 from app.core.config import get_settings
 from app.core.errors import AuthenticationError
 from app.security.rbac import Role
+from app.security.sessions import sessions
 
 ISSUER, AUDIENCE = "enterprise-ai-assistant", "assistant-api"
 ITERATIONS = 210_000
@@ -86,8 +90,15 @@ def authenticate(username: str, password: str) -> Principal:
     return Principal(username, user["name"], user["role"], user["department"])
 
 
-def issue_token(p: Principal) -> str:
+def _principal(user_id: str) -> Principal:
+    user = USERS[user_id]
+    return Principal(user_id, user["name"], user["role"], user["department"])
+
+
+def issue_token(p: Principal, client_fp: str = "") -> str:
     s = get_settings()
+    if s.auth_mode == "session":
+        return sessions.create(p.user_id, client_fp)
     now = int(time.time())
     claims = {"sub": p.user_id, "name": p.name, "role": p.role.value, "dept": p.department,
               "iss": ISSUER, "aud": AUDIENCE, "iat": now, "exp": now + s.jwt_ttl_minutes * 60,
@@ -95,8 +106,15 @@ def issue_token(p: Principal) -> str:
     return jwt.encode(claims, s.jwt_secret, algorithm="HS256")
 
 
-def verify_token(token: str) -> Principal:
+def verify_token(token: str, client_fp: str = "") -> Principal:
     s = get_settings()
+    if s.auth_mode == "session":
+        if len(token) > 128:
+            raise AuthenticationError("invalid session")
+        user_id = sessions.resolve(token, client_fp)
+        if user_id is None or user_id not in USERS:
+            raise AuthenticationError("session expired or invalid")
+        return _principal(user_id)  # role read fresh from the user store every request
     try:
         claims = jwt.decode(token, s.jwt_secret, algorithms=["HS256"], audience=AUDIENCE, issuer=ISSUER,
                             options={"require": ["exp", "iat", "sub", "role", "jti"]})
@@ -111,5 +129,13 @@ def verify_token(token: str) -> Principal:
 
 def revoke(token: str) -> None:
     s = get_settings()
+    if s.auth_mode == "session":
+        sessions.destroy(token)
+        return
     claims = jwt.decode(token, s.jwt_secret, algorithms=["HS256"], audience=AUDIENCE, issuer=ISSUER)
     _revoked.add(claims["jti"])
+
+
+def revoke_user(user_id: str) -> int:
+    """Admin action: end every active session of a user immediately."""
+    return sessions.destroy_user(user_id)

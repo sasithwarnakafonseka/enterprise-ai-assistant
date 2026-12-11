@@ -48,6 +48,7 @@ class Settings(BaseSettings):
     langsmith_project: str = "enterprise-ai-assistant"
 
     # Security
+    auth_mode: str = "session"  # session (server-side) | jwt
     jwt_secret: str = "change-me-in-production"
     jwt_ttl_minutes: int = 480
     brand_name: str = "Serendib Commercial Bank"

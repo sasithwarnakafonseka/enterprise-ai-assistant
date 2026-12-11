@@ -65,7 +65,9 @@ def test_redaction():
     assert "4111" not in out and "sk-ant" not in out and "199012345678" not in out
 
 
-def test_auth_and_tokens():
+def test_auth_and_tokens(monkeypatch):
+    from app.core.config import get_settings
+    monkeypatch.setattr(get_settings(), "auth_mode", "jwt")
     p = authenticate("analyst", "analyst123")
     assert verify_token(issue_token(p)).role == rbac.Role.ANALYST
     with pytest.raises(AuthenticationError):
@@ -119,3 +121,27 @@ def test_audit_chain_detects_tampering(tmp_path):
     log.conn.execute("UPDATE audit SET outcome='forged' WHERE seq=2")
     log.conn.commit()
     assert log.verify() == {"valid": False, "broken_at": 2, "entries": 1}
+
+
+def test_server_side_sessions():
+    from app.security.auth import revoke, revoke_user
+    from app.security.sessions import sessions
+
+    p = authenticate("admin", "admin123")
+    token = issue_token(p, "fp-1")
+    assert "admin" not in token and len(token) >= 43          # opaque: nothing readable on the client
+    assert verify_token(token, "fp-1").role == rbac.Role.ADMIN
+    with pytest.raises(AuthenticationError):
+        verify_token(token, "fp-other")                        # bound to the client it was issued to
+    revoke(token)
+    with pytest.raises(AuthenticationError):
+        verify_token(token, "fp-1")                            # logout is immediate
+    t2, t3 = issue_token(p), issue_token(p)
+    assert revoke_user("admin") >= 2
+    for t in (t2, t3):
+        with pytest.raises(AuthenticationError):
+            verify_token(t)                                    # admin revoke ends every session
+    t4 = issue_token(p)
+    sessions.store.get(__import__("hashlib").sha256(t4.encode()).hexdigest()).last_seen -= 31 * 60
+    with pytest.raises(AuthenticationError):
+        verify_token(t4)                                       # idle timeout enforced server-side

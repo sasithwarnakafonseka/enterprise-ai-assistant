@@ -6,6 +6,7 @@ from fastapi import Depends, Request
 
 from app.core.errors import AuthenticationError, AuthorizationError
 from app.security.auth import Principal, verify_token
+from app.security.sessions import fingerprint
 from app.security.rbac import Role
 
 
@@ -14,7 +15,7 @@ async def current_principal(request: Request) -> Principal:
     scheme, _, token = header.partition(" ")
     if scheme.lower() != "bearer" or not token:
         raise AuthenticationError("missing bearer token")
-    principal = verify_token(token)
+    principal = verify_token(token, fingerprint(request.headers.get("user-agent")))
     structlog.contextvars.bind_contextvars(user_id=principal.user_id, role=principal.role.value)
     return principal
 
