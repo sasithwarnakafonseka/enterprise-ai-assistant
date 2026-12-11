@@ -66,4 +66,4 @@ The model never sees whole documents or the whole corpus, only the catalog, then
 | Sandbox | point `run_sandboxed` at a remote sandbox service | `run_sandboxed(code, variables)` |
 | MCP transport | `MCP_TRANSPORT=stdio\|http` | MCP protocol |
 
-See [MODULES.md](MODULES.md) for module ownership and independent versioning.
+See [MODULES.md](MODULES.md) for module ownership and independent versioning, and [SCALING.md](SCALING.md) for the 600+ user production topology.

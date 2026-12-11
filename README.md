@@ -11,6 +11,7 @@ An enterprise-grade conversational assistant for a commercial bank's internal kn
 - **Security**: RBAC at the data, tool and output layers; prompt-injection defence for both user input and retrieved content; a process-isolated sandbox; citation and clearance validation; PII and secret redaction (including in traces); a hash-chained audit log; JWT, lockout and token-bucket rate limiting. See [docs/SECURITY.md](docs/SECURITY.md).
 - **Observability**: the live agent activity panel in the UI, plus LangSmith traces of every turn, agent transition, retrieval, tool and MCP call, and user feedback.
 - **Plug-and-play and distributed**: swap LLM (cloud ↔ on-prem), embeddings, vector DB, auth, tools or agents through configuration or contracts. Separate `ui`, `api` and `mcp` services, each module versioned independently. See [docs/MODULES.md](docs/MODULES.md).
+- **Production scaling path**: stateless FastAPI replicas → Redis job queue → autoscaled LangGraph workers, global Redis rate limiter, Postgres checkpointer, Claude or on-prem vLLM. See [docs/SCALING.md](docs/SCALING.md).
 - **Graceful degradation**: Pinecone → local index; LLM → fallback model → extractive answer; MCP → circuit breaker. Admins can trigger each failure live from the UI.
 
 ## How the evaluation criteria map to the code
@@ -81,4 +82,4 @@ tests/         offline test suite
 ```
 
 ## Documentation
-[Architecture](docs/ARCHITECTURE.md) · [Security](docs/SECURITY.md) · [Memory](docs/MEMORY.md) · [Model selection](docs/MODEL_SELECTION.md) · [Modules & releases](docs/MODULES.md) · [Assumptions & trade-offs](docs/ASSUMPTIONS_AND_TRADEOFFS.md) · [Demo script](docs/DEMO_SCRIPT.md)
+[Architecture](docs/ARCHITECTURE.md) · [Scaling to production](docs/SCALING.md) · [Security](docs/SECURITY.md) · [Memory](docs/MEMORY.md) · [Model selection](docs/MODEL_SELECTION.md) · [Modules & releases](docs/MODULES.md) · [Assumptions & trade-offs](docs/ASSUMPTIONS_AND_TRADEOFFS.md) · [Demo script](docs/DEMO_SCRIPT.md)
