@@ -4,6 +4,8 @@ langchain-core==1.9.4
 langchain-anthropic==1.9.0
 langchain-openai==1.8.8
 langsmith==0.16.12
+langgraph-checkpoint-sqlite==3.2.0
+aiosqlite==0.22.1
 
 # Retrieval
 pinecone==10.3.0

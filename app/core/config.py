@@ -87,17 +87,47 @@ class Settings(BaseSettings):
     api_url: str = "http://localhost:8000"
     log_level: str = "INFO"
 
-    environment: str = "development"
+    environment: str = "development"  # development | production
+    checkpointer: str = "memory"       # memory (dev) | sqlite (durable agent state; production default)
+    cors_origins: str = "http://localhost:8501,http://ui:8501"
+    demo_viewer_password: str = ""
+    demo_analyst_password: str = ""
+    demo_admin_password: str = ""
+
+    @property
+    def is_production(self) -> bool:
+        return self.environment == "production"
+
+    def production_problems(self) -> list[str]:
+        """Everything that must be true before the API may start in production."""
+        p = []
+        if len(self.jwt_secret) < 32 or self.jwt_secret == "change-me-in-production":
+            p.append("JWT_SECRET must be >= 32 random characters")
+        if self.llm_provider == "fake":
+            p.append("LLM_PROVIDER=fake is for development only")
+        if not self.redis_url:
+            p.append("REDIS_URL is required (shared sessions and global rate limits)")
+        if self.mcp_transport == "http" and len(self.mcp_service_token) < 24:
+            p.append("MCP_SERVICE_TOKEN must be >= 24 random characters")
+        for role in ("viewer", "analyst", "admin"):
+            pw = getattr(self, f"demo_{role}_password")
+            if len(pw) < 12 or pw == f"{role}123":
+                p.append(f"DEMO_{role.upper()}_PASSWORD must be set to >= 12 characters (no default passwords)")
+        if self.langsmith_tracing and not self.langsmith_api_key:
+            p.append("LANGSMITH_API_KEY is required when tracing is on")
+        if self.log_level.upper() == "DEBUG":
+            p.append("LOG_LEVEL=DEBUG is not allowed in production")
+        return p
 
     @model_validator(mode="after")
     def _secure_defaults(self) -> "Settings":
-        # Never run with a weak/default signing key: refuse in production,
-        # generate an ephemeral random key in development.
-        if self.jwt_secret in ("", "change-me-in-production") or len(self.jwt_secret) < 32:
-            if self.environment == "production":
-                raise ValueError("JWT_SECRET must be set to >= 32 random characters in production")
-            self.jwt_secret = secrets.token_urlsafe(48)
+        if self.is_production:
+            if self.checkpointer == "memory":
+                self.checkpointer = "sqlite"
+        elif self.jwt_secret in ("", "change-me-in-production") or len(self.jwt_secret) < 32:
+            self.jwt_secret = secrets.token_urlsafe(48)  # development: ephemeral random key
         return self
+
 
     def corpus_dirs(self) -> list[Path]:
         return [d for d in (self.documents_dir, self.nas_cache_dir) if d.exists()]
@@ -108,6 +138,16 @@ class Settings(BaseSettings):
         return float(cap), float(refill)
 
 
+class ProductionConfigError(RuntimeError):
+    """Raised outside pydantic on purpose: its message names the problems only, never the values."""
+
+
+def validate_production(s: "Settings") -> "Settings":
+    if s.is_production and (problems := s.production_problems()):
+        raise ProductionConfigError("production configuration rejected:\n  - " + "\n  - ".join(problems))
+    return s
+
+
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()
+    return validate_production(Settings())  # fail fast: no development shortcuts in production

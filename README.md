@@ -44,10 +44,18 @@ It creates the virtual environment, installs dependencies when they change, writ
 | `make versions` | refresh the module version table in this README |
 | `make release m=retrieval v=1.2.0` | release one module (version, changelog, tests, tag) |
 | `make tags` | recreate release tags and push them |
-| `make up` | run with Docker Compose |
+| `make up` | run with Docker Compose (development) |
+| `make prod-init` / `prod-check` / `prod-up` | production deployment, see below |
 | `make help` | list all commands |
 
 For real models, add `ANTHROPIC_API_KEY`, `PINECONE_API_KEY` and `LANGSMITH_API_KEY` to `.env` and set `LLM_PROVIDER=anthropic`, `VECTOR_BACKEND=pinecone`, `EMBEDDING_PROVIDER=pinecone`, `LANGSMITH_TRACING=true`, then run `make ingest` once. Without keys, the default offline `.env` runs the whole system with deterministic fallbacks.
+
+## Production
+`make run` is for **development**. For real users:
+```bash
+make prod-init && make prod-check && make prod-up
+```
+This runs HTTPS-only behind Caddy, and only ports 80 and 443 are open. The API refuses to start with any development shortcut (fake model, default passwords, weak secrets, no Redis). Agent state is durable. See [docs/PRODUCTION.md](docs/PRODUCTION.md).
 
 ## Module versions
 <!-- MODULE_VERSIONS:START -->

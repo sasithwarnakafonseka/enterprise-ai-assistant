@@ -58,10 +58,11 @@ class Principal:
 
 # Demo accounts (Option A). Hashes are computed at start-up from env-overridable
 # passwords so no plaintext password lives in the repository history in prod.
-_DEMO = [
-    ("viewer", "Nimal Perera", Role.VIEWER, "retail", os.getenv("DEMO_VIEWER_PASSWORD", "viewer123")),
-    ("analyst", "Ayesha Fernando", Role.ANALYST, "payments", os.getenv("DEMO_ANALYST_PASSWORD", "analyst123")),
-    ("admin", "Kasun Silva", Role.ADMIN, "technology", os.getenv("DEMO_ADMIN_PASSWORD", "admin123")),
+_s = get_settings()
+_DEMO = [  # development defaults; production refuses to start unless real passwords are set
+    ("viewer", "Nimal Perera", Role.VIEWER, "retail", _s.demo_viewer_password or "viewer123"),
+    ("analyst", "Ayesha Fernando", Role.ANALYST, "payments", _s.demo_analyst_password or "analyst123"),
+    ("admin", "Kasun Silva", Role.ADMIN, "technology", _s.demo_admin_password or "admin123"),
 ]
 USERS = {u: {"name": n, "role": r, "department": d, "password_hash": hash_password(p)} for u, n, r, d, p in _DEMO}
 

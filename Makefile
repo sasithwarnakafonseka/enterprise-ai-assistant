@@ -7,7 +7,7 @@ PIP   := $(VENV)/bin/pip
 STAMP := $(VENV)/.requirements.stamp
 
 .DEFAULT_GOAL := help
-.PHONY: help run setup env redis versions test ingest sync-nas release tags check up down clean
+.PHONY: help run setup env redis versions test ingest sync-nas release tags check up down clean prod-init prod-check prod-up prod-ingest prod-logs prod-down
 
 help: ## list commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
@@ -63,3 +63,25 @@ down: ## stop Docker Compose
 clean: ## remove caches and the local index (keeps .venv and .env)
 	rm -rf .pytest_cache logs data/index data/*.db
 	find . -name __pycache__ -type d -prune -exec rm -rf {} +
+
+# ---------------------------------------------------------------- production
+PROD := docker compose -f docker-compose.yml -f docker-compose.prod.yml --env-file .env.production
+
+prod-init: ## PRODUCTION: create .env.production with strong random secrets (never overwrites)
+	@python3 scripts/prod_env.py init
+
+prod-check: setup ## PRODUCTION: validate .env.production (same rules the API enforces)
+	@$(PY) scripts/prod_env.py check
+
+prod-up: prod-check ## PRODUCTION: build and start behind HTTPS (Caddy); only ports 80/443 exposed
+	$(PROD) up -d --build
+	@$(PROD) ps
+
+prod-ingest: ## PRODUCTION: load documents into Pinecone inside the running API container
+	$(PROD) exec api python scripts/ingest.py
+
+prod-logs: ## PRODUCTION: follow logs
+	$(PROD) logs -f --tail=100
+
+prod-down: ## PRODUCTION: stop (volumes and data are kept)
+	$(PROD) down

@@ -33,14 +33,24 @@ async def lifespan(app: FastAPI):
     if problems := check_compatibility():  # refuse to run an incompatible set of module versions
         raise RuntimeError("incompatible module versions: " + "; ".join(problems))
     get_retriever()  # warm the index (self-builds the local index if missing)
-    app.state.graph = build_graph()
-    log.info("startup", llm=s.llm_provider, vector=s.vector_backend, environment=s.environment)
-    yield
+    log.info("startup", llm=s.llm_provider, vector=s.vector_backend, environment=s.environment,
+             checkpointer=s.checkpointer)
+    if s.checkpointer == "sqlite":  # durable agent state: sessions and pending approvals survive restarts
+        from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
+
+        async with AsyncSqliteSaver.from_conn_string(str(s.sqlite_path.with_name("checkpoints.db"))) as saver:
+            app.state.graph = build_graph(saver)
+            yield
+    else:
+        app.state.graph = build_graph()
+        yield
 
 
+_settings = get_settings()
 app = FastAPI(title="Enterprise AI Assistant", version=__version__, lifespan=lifespan,
-              docs_url="/docs", redoc_url=None)
-app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:8501", "http://ui:8501"],
+              docs_url=None if _settings.is_production else "/docs", redoc_url=None,
+              openapi_url=None if _settings.is_production else "/openapi.json")
+app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in _settings.cors_origins.split(",") if o.strip()],
                    allow_methods=["GET", "POST", "DELETE"], allow_headers=["Authorization", "Content-Type"])
 
 

@@ -1,0 +1,76 @@
+# Production overlay:
+#   make prod-init     # once: writes .env.production with strong random secrets
+#   make prod-check    # validates it with the same rules the API enforces at start-up
+#   make prod-up       # docker compose -f docker-compose.yml -f docker-compose.prod.yml ... up -d
+#
+# Differences from development:
+#   * HTTPS only through Caddy; the API, MCP and Redis are never published
+#   * ENVIRONMENT=production: the API refuses to start with fake LLM, missing Redis,
+#     weak secrets or default passwords; API docs are switched off
+#   * durable agent state (SQLite checkpointer) so sessions and approvals survive restarts
+#   * resource limits, health checks, always-restart, log rotation
+x-logging: &logging
+  logging:
+    driver: json-file
+    options: {max-size: "20m", max-file: "5"}
+
+services:
+  api:
+    env_file: !override [.env.production]
+    environment:
+      ENVIRONMENT: production
+      CHECKPOINTER: sqlite
+      CORS_ORIGINS: https://${DOMAIN:?set DOMAIN in .env.production}
+      LOG_LEVEL: INFO
+    ports: !reset []
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers",
+              "--no-server-header", "--timeout-graceful-shutdown", "20"]
+    deploy:
+      resources:
+        limits: {cpus: "2", memory: 2g}
+    restart: always
+    <<: *logging
+
+  mcp:
+    restart: always
+    deploy:
+      resources:
+        limits: {cpus: "0.5", memory: 256m}
+    <<: *logging
+
+  redis:
+    restart: always
+    deploy:
+      resources:
+        limits: {cpus: "0.5", memory: 256m}
+    <<: *logging
+
+  ui:
+    ports: !reset []
+    command: ["streamlit", "run", "ui/streamlit_app.py", "--server.port", "8501", "--server.address", "0.0.0.0",
+              "--server.enableXsrfProtection", "true", "--server.headless", "true",
+              "--browser.gatherUsageStats", "false", "--client.toolbarMode", "minimal"]
+    restart: always
+    deploy:
+      resources:
+        limits: {cpus: "1", memory: 1g}
+    <<: *logging
+
+  caddy:
+    image: caddy:2.8.4-alpine
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env.production}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on: [ui]
+    networks: [frontend]
+    restart: always
+    security_opt: ["no-new-privileges:true"]
+    <<: *logging
+
+volumes:
+  caddy-data:
+  caddy-config:

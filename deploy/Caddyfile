@@ -1,0 +1,17 @@
+# Public entry point: automatic HTTPS (Let's Encrypt) for {$DOMAIN}.
+# Only the UI is reachable from outside; the API, MCP and Redis stay on internal networks.
+{$DOMAIN} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+	request_body {
+		max_size 1MB
+	}
+	reverse_proxy ui:8501
+}
