@@ -1,0 +1,212 @@
+"""Streamlit chat UI with a real-time Agent Activity panel.
+
+Talks to the API only over HTTP (SSE for streaming) - the UI holds no secrets
+and has no direct access to models, vector DB or tools.
+"""
+from __future__ import annotations
+
+import json
+import os
+import uuid
+
+import httpx
+import streamlit as st
+
+API = os.getenv("API_URL", "http://localhost:8000")
+ICONS = {"node": "🧩", "tool": "🛠️", "retrieval": "🔎", "memory": "🧠", "validation": "✅", "security": "🛡️",
+         "plan": "🗺️", "error": "⚠️", "approval": "✋"}
+
+st.set_page_config(page_title="Enterprise AI Assistant", page_icon="🏦", layout="wide")
+ss = st.session_state
+ss.setdefault("token", None)
+ss.setdefault("user", None)
+ss.setdefault("session_id", uuid.uuid4().hex[:12])
+ss.setdefault("chat", [])          # [{role, content, run_id?, meta?}]
+ss.setdefault("activity", [])      # events of the latest turn
+ss.setdefault("pending", None)     # approval request
+
+
+def api(method: str, path: str, **kw):
+    headers = {"Authorization": f"Bearer {ss.token}"} if ss.token else {}
+    return httpx.request(method, f"{API}{path}", headers=headers, timeout=60, **kw)
+
+
+# ---------------------------------------------------------------- sidebar
+with st.sidebar:
+    st.title("🏦 Knowledge Assistant")
+    if not ss.token:
+        st.caption("Demo users: viewer / viewer123 · analyst / analyst123 · admin / admin123")
+        with st.form("login"):
+            u = st.text_input("Username")
+            p = st.text_input("Password", type="password")
+            if st.form_submit_button("Sign in"):
+                r = api("POST", "/auth/login", json={"username": u, "password": p})
+                if r.status_code == 200:
+                    ss.token, ss.user = r.json()["access_token"], r.json()["user"]
+                    st.rerun()
+                st.error(r.json().get("message", "Login failed"))
+        st.stop()
+
+    me = api("GET", "/auth/me").json()
+    st.success(f"{me['name']} · **{me['role'].upper()}**")
+    st.caption(f"Data clearance: {', '.join(me['data_clearance'])}")
+    st.caption(f"Tools: {', '.join(me['tools'])}")
+    st.caption(f"Session: `{ss.session_id}`")
+    c1, c2 = st.columns(2)
+    if c1.button("New session"):
+        ss.session_id, ss.chat, ss.activity, ss.pending = uuid.uuid4().hex[:12], [], [], None
+        st.rerun()
+    if c2.button("Sign out"):
+        api("POST", "/auth/logout")
+        for k in ("token", "user"):
+            ss[k] = None
+        ss.chat, ss.activity = [], []
+        st.rerun()
+
+    if me["role"] == "admin":
+        st.divider()
+        st.subheader("Resilience demo (chaos)")
+        health = api("GET", "/health").json()
+        active = set(health["active_faults"])
+        for fault, label in (("vector_db", "Pinecone outage"), ("llm", "LLM outage"), ("mcp", "MCP outage"),
+                             ("tool_timeout", "Tool timeouts")):
+            on = st.toggle(label, value=fault in active, key=f"chaos_{fault}")
+            if on != (fault in active):
+                api("POST", "/admin/chaos", json={"fault": fault, "enabled": on})
+                st.rerun()
+        with st.expander("Audit log (hash-chained)"):
+            a = api("GET", "/admin/audit", params={"limit": 15}).json()
+            st.write("Integrity:", "✅ valid" if a["integrity"]["valid"] else "❌ TAMPERED", a["integrity"])
+            for e in a["events"]:
+                st.caption(f"#{e['seq']} {e['actor']} · {e['action']} · {e['outcome']}")
+    st.divider()
+    h = api("GET", "/health").json()
+    st.caption(f"LLM: {h['llm_provider']} · Vector DB: {h['vector_backend']} · Tracing: "
+               f"{'LangSmith ✅' if h['tracing'] else 'off'}")
+    st.caption("Modules: " + ", ".join(f"{k} {v}" for k, v in h["modules"].items()))
+
+
+# ---------------------------------------------------------------- layout
+chat_col, panel_col = st.columns([3, 2], gap="large")
+
+
+def render_event(e: dict) -> None:
+    icon = ICONS.get(e["type"], "•")
+    st.markdown(f"{icon} **{e['type']}** · {e['message']}")
+    if e["type"] == "plan" and e.get("code"):
+        with st.expander("Generated Python search plan"):
+            st.code(e["code"], language="python")
+    if e["type"] == "retrieval" and e.get("results"):
+        with st.expander("Hybrid scores (dense · sparse · rerank)"):
+            st.dataframe(e["results"], hide_index=True, use_container_width=True)
+    if e["type"] == "tool" and e.get("status") not in (None, "requested"):
+        st.caption(f"↳ status: {e['status']} · {e.get('duration_ms', 0)} ms" + (f" · {e['error']}" if e.get("error") else ""))
+    if e["type"] == "validation" and e.get("issues"):
+        st.caption("↳ " + "; ".join(e["issues"]))
+    if e["type"] == "security" and e.get("categories"):
+        st.caption(f"↳ risk {e.get('score')} · {', '.join(e['categories'])}")
+
+
+def render_panel(container, events: list[dict], running: bool) -> None:
+    with container.container():
+        nodes = [e for e in events if e["type"] == "node" and e.get("status") == "started"]
+        current = nodes[-1]["node"] if nodes else "-"
+        st.markdown(f"#### 🤖 Agent activity {'⏳' if running else ''}")
+        st.markdown(f"**Active node:** `{current if running else 'done'}`")
+        with st.container(height=760, border=False):
+            for e in events[-80:]:
+                if e["type"] == "node" and e.get("status") == "started":
+                    continue
+                render_event(e)
+
+
+def stream(path: str, payload: dict, answer_box, panel_box) -> dict:
+    events, answer, final = [], "", {}
+    ss.pending = None
+    with httpx.stream("POST", f"{API}{path}", json=payload, timeout=300,
+                      headers={"Authorization": f"Bearer {ss.token}"}) as r:
+        if r.status_code != 200:
+            body = json.loads(r.read() or b"{}")
+            answer_box.error(body.get("message", f"Request failed ({r.status_code})"))
+            return {"answer": body.get("message", "Request failed"), "error": True}
+        event = None
+        for line in r.iter_lines():
+            if line.startswith("event:"):
+                event = line[6:].strip()
+            elif line.startswith("data:"):
+                data = json.loads(line[5:].strip() or "{}")
+                if event == "token":
+                    answer = "" if data.get("reset") else answer + data.get("text", "")
+                    answer_box.markdown(answer + "▌")
+                elif event == "activity":
+                    events.append(data)
+                    render_panel(panel_box, events, True)
+                elif event == "approval_required":
+                    ss.pending = data
+                elif event == "final":
+                    final = data
+                elif event == "error":
+                    final = {"answer": data["message"], "error": True}
+    final.setdefault("answer", answer)
+    answer_box.markdown(final["answer"])
+    ss.activity = events
+    render_panel(panel_box, events, False)
+    return final
+
+
+def show_meta(meta: dict) -> None:
+    if meta.get("citations"):
+        with st.expander(f"📚 Sources ({len(meta['citations'])})"):
+            for c in meta["citations"]:
+                st.caption(f"`{c['id']}` · {c['title']} — {c['section']} ({c['access_level']})")
+    if meta.get("degraded"):
+        st.warning("Degraded mode: " + ", ".join(meta["degraded"]))
+    v = meta.get("validation") or {}
+    if v.get("issues"):
+        st.caption("🛡️ Validator: " + "; ".join(v["issues"]))
+
+
+with chat_col:
+    st.subheader("Chat")
+    for i, m in enumerate(ss.chat):
+        with st.chat_message(m["role"]):
+            st.markdown(m["content"])
+            if m["role"] == "assistant" and m.get("meta"):
+                show_meta(m["meta"])
+                if m.get("run_id"):
+                    f1, f2, _ = st.columns([1, 1, 8])
+                    for col, score, icon in ((f1, 1, "👍"), (f2, -1, "👎")):
+                        if col.button(icon, key=f"fb{i}{score}"):
+                            api("POST", "/feedback", json={"run_id": m["run_id"], "session_id": ss.session_id,
+                                                          "score": score})
+                            st.toast("Thanks - feedback recorded (and sent to LangSmith if enabled)")
+
+panel_box = panel_col.empty()
+render_panel(panel_box, ss.activity, False)
+
+with chat_col:
+    if ss.pending:
+        st.warning(f"✋ Approval required: **{ss.pending['tool']}** with {ss.pending['args']}")
+        if ss.user["role"] == "admin":
+            a1, a2 = st.columns(2)
+            decision = True if a1.button("Approve") else (False if a2.button("Reject") else None)
+            if decision is not None:
+                with st.chat_message("assistant"):
+                    box = st.empty()
+                    final = stream("/chat/resume", {"session_id": ss.session_id, "approved": decision}, box, panel_box)
+                ss.chat.append({"role": "assistant", "content": final["answer"], "run_id": final.get("run_id"),
+                                "meta": final})
+                st.rerun()
+
+    prompt = st.chat_input("Ask about policies, incidents, runbooks, architecture…")
+    if prompt:
+        ss.chat.append({"role": "user", "content": prompt})
+        with st.chat_message("user"):
+            st.markdown(prompt)
+        with st.chat_message("assistant"):
+            box = st.empty()
+            final = stream("/chat/stream", {"message": prompt, "session_id": ss.session_id}, box, panel_box)
+        if not ss.pending:
+            ss.chat.append({"role": "assistant", "content": final["answer"], "run_id": final.get("run_id"),
+                            "meta": final})
+        st.rerun()

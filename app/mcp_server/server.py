@@ -13,7 +13,7 @@ import sys
 
 from mcp.server.fastmcp import FastMCP
 
-__version__ = "1.0.0"
+
 
 mcp = FastMCP("enterprise-data", host="0.0.0.0", port=8001)
 

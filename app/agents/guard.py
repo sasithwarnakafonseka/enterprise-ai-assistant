@@ -5,6 +5,7 @@ from langchain_core.messages import HumanMessage
 
 from app.agents.base import node
 from app.agents.state import PER_TURN_DEFAULTS, AgentState
+from app.core.errors import InvalidRequestError
 from app.core.events import emit
 from app.memory.store import get_memory
 from app.security.audit import get_audit
@@ -13,7 +14,12 @@ from app.security.guardrails import validate_input
 
 @node("input_guard", "validating input and scanning for prompt injection")
 async def input_guard(state: AgentState) -> dict:
-    check = validate_input(state["question"])
+    try:
+        check = validate_input(state["question"])
+    except InvalidRequestError as exc:  # fail closed
+        emit("security", f"Invalid input rejected: {exc}")
+        return {**PER_TURN_DEFAULTS, "blocked": True, "question": "[invalid input]",
+                "messages": [HumanMessage(content="[invalid input]")]}
     risk = {"score": round(check.scan.risk, 2), "categories": check.scan.categories, "matches": check.scan.matches[:5]}
     update = {**PER_TURN_DEFAULTS, "question": check.text, "input_risk": risk,
               "messages": [HumanMessage(content=check.text)]}
