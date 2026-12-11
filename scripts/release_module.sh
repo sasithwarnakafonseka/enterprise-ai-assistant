@@ -6,7 +6,7 @@
 # 2. bumps app/<module>/__init__.py
 # 3. writes app/<module>/CHANGELOG.md from the commits that touched the module since its last tag
 # 4. checks cross-module requirements still hold
-# 5. runs the tests
+# 5. runs the tests and refreshes the module table in README.md
 # 6. commits and creates the tag <module>/v<version>
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -23,7 +23,8 @@ sed -i.bak "s/^__version__ = .*/__version__ = \"${version}\"/" "$file" && rm -f 
 python scripts/module_versions.py changelog "$module" "$version"
 python scripts/module_versions.py compat
 python -m pytest -q
-git add "$file" "app/${module}/CHANGELOG.md"
+python scripts/module_versions.py readme
+git add "$file" "app/${module}/CHANGELOG.md" README.md
 git commit -m "release(${module}): v${version}"
 git tag -a "${module}/v${version}" -m "${module} v${version}"
 echo "released ${module} ${current} -> ${version}; push with: git push && git push origin ${module}/v${version}"
