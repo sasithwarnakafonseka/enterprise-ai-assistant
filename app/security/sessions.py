@@ -12,8 +12,10 @@ logout:
 * logout deletes the session; an admin can revoke every session of a user at once
 * optional binding to the client's user-agent, so a stolen id is less useful elsewhere
 
-Store is pluggable: `InMemorySessionStore` for one replica; a Redis store with
-key TTLs is the drop-in for several API replicas (see docs/SCALING.md).
+Store is pluggable: `RedisSessionStore` when REDIS_URL is set (shared by every
+API replica, survives restarts, TTL-expired keys), otherwise
+`InMemorySessionStore` for a single local process. If the store is unreachable,
+authentication fails closed.
 """
 from __future__ import annotations
 
@@ -70,6 +72,64 @@ class InMemorySessionStore:
             return sum(1 for s in self._data.values() if s.user_id == user_id)
 
 
+class RedisSessionStore:
+    """Shared across API replicas and restarts. Keys expire by themselves (Redis TTL
+    = idle timeout, refreshed on use), so abandoned sessions never pile up.
+
+    sess:<sha256(id)>    hash {user_id, created, last_seen, fp}
+    user_sess:<user_id>  set of that user's session keys (for revoke-all)
+    """
+
+    def __init__(self, url: str, ttl_seconds: int):
+        import redis
+
+        self.r = redis.Redis.from_url(url, decode_responses=True, socket_timeout=2, socket_connect_timeout=2)
+        self.ttl = ttl_seconds
+
+    def put(self, key, session):
+        pipe = self.r.pipeline()
+        pipe.hset(f"sess:{key}", mapping={"user_id": session.user_id, "created": session.created,
+                                          "last_seen": session.last_seen, "fp": session.client_fingerprint})
+        pipe.expire(f"sess:{key}", self.ttl)
+        pipe.sadd(f"user_sess:{session.user_id}", key)
+        pipe.expire(f"user_sess:{session.user_id}", 9 * 3600)
+        pipe.execute()
+
+    def get(self, key):
+        d = self.r.hgetall(f"sess:{key}")
+        if not d:
+            return None
+        return Session(d["user_id"], float(d["created"]), float(d["last_seen"]), d.get("fp", ""))
+
+    def delete(self, key):
+        d = self.r.hget(f"sess:{key}", "user_id")
+        pipe = self.r.pipeline()
+        pipe.delete(f"sess:{key}")
+        if d:
+            pipe.srem(f"user_sess:{d}", key)
+        pipe.execute()
+
+    def delete_user(self, user_id):
+        keys = self.r.smembers(f"user_sess:{user_id}")
+        live = [k for k in keys if self.r.exists(f"sess:{k}")]
+        pipe = self.r.pipeline()
+        for k in keys:
+            pipe.delete(f"sess:{k}")
+        pipe.delete(f"user_sess:{user_id}")
+        pipe.execute()
+        return len(live)
+
+    def count_user(self, user_id):
+        keys = self.r.smembers(f"user_sess:{user_id}")
+        stale = [k for k in keys if not self.r.exists(f"sess:{k}")]
+        if stale:
+            self.r.srem(f"user_sess:{user_id}", *stale)
+        return len(keys) - len(stale)
+
+    def ping(self) -> bool:
+        return bool(self.r.ping())
+
+
 def _key(session_id: str) -> str:
     return hashlib.sha256(session_id.encode()).hexdigest()
 
@@ -96,7 +156,10 @@ class SessionManager:
 
     def resolve(self, session_id: str, client_fp: str = "") -> str | None:
         key = _key(session_id)
-        s = self.store.get(key)
+        try:
+            s = self.store.get(key)
+        except Exception:  # session store unreachable: fail CLOSED (no session = no access)
+            return None
         if s is None:
             return None
         now = time.time()
@@ -116,4 +179,11 @@ class SessionManager:
         return self.store.delete_user(user_id)
 
 
-sessions = SessionManager()
+def build_store() -> SessionStore:
+    from app.core.config import get_settings
+
+    url = get_settings().redis_url
+    return RedisSessionStore(url, SessionManager.IDLE_SECONDS) if url else InMemorySessionStore()
+
+
+sessions = SessionManager(build_store())

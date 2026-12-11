@@ -4,9 +4,9 @@ capacity  = burst size; refill_rate = sustained tokens/second.
 Requests can cost more than one token (deep research costs more than a
 lookup), so expensive recursive work is limited proportionally.
 
-Backend is pluggable: `InMemoryBucketStore` for a single API replica; a Redis
-implementation (atomic Lua script) is the drop-in for horizontally scaled
-deployments - only `BucketStore.take()` must be provided.
+Backend is pluggable: `RedisBucketStore` (atomic Lua script, global across all
+API replicas) when REDIS_URL is set, otherwise `InMemoryBucketStore` for a
+single local process. An unreachable store fails closed (429).
 """
 from __future__ import annotations
 
@@ -51,13 +51,48 @@ class InMemoryBucketStore:
             return False, b.tokens, retry_after
 
 
+TOKEN_BUCKET_LUA = """
+local cap, rate, cost, now = tonumber(ARGV[1]), tonumber(ARGV[2]), tonumber(ARGV[3]), tonumber(ARGV[4])
+local b = redis.call('HMGET', KEYS[1], 't', 'u')
+local tokens = tonumber(b[1]) or cap
+local updated = tonumber(b[2]) or now
+tokens = math.min(cap, tokens + math.max(0, now - updated) * rate)
+local ok, retry = 0, 0
+if tokens >= cost then tokens = tokens - cost; ok = 1 elseif rate > 0 then retry = (cost - tokens) / rate else retry = 60 end
+redis.call('HSET', KEYS[1], 't', tokens, 'u', now)
+redis.call('EXPIRE', KEYS[1], math.ceil(cap / math.max(rate, 0.001)) + 60)
+return {ok, tostring(tokens), tostring(retry)}
+"""
+
+
+class RedisBucketStore:
+    """Global token buckets shared by every API replica. The refill-and-take runs as
+    one Lua script, so it is atomic: two replicas can never spend the same token."""
+
+    def __init__(self, url: str):
+        import redis.asyncio as aioredis
+
+        self.r = aioredis.Redis.from_url(url, decode_responses=True, socket_timeout=2, socket_connect_timeout=2)
+        self.script = self.r.register_script(TOKEN_BUCKET_LUA)
+
+    async def take(self, key, cost, capacity, refill):
+        ok, remaining, retry = await self.script(keys=[f"rl:{key}"], args=[capacity, refill, cost, time.time()])
+        return bool(int(ok)), float(remaining), float(retry)
+
+
 class RateLimiter:
     def __init__(self, store: BucketStore | None = None):
-        self.store = store or InMemoryBucketStore()
+        if store is None:
+            url = get_settings().redis_url
+            store = RedisBucketStore(url) if url else InMemoryBucketStore()
+        self.store = store
 
     async def check(self, user_id: str, role: str, cost: float = 1.0) -> float:
         capacity, refill = get_settings().bucket(role)
-        ok, remaining, retry_after = await self.store.take(f"user:{user_id}", cost, capacity, refill)
+        try:
+            ok, remaining, retry_after = await self.store.take(f"user:{user_id}", cost, capacity, refill)
+        except Exception:  # limiter store unreachable: fail CLOSED rather than allow unlimited traffic
+            raise RateLimitError(5.0) from None
         if not ok:
             raise RateLimitError(retry_after)
         return remaining

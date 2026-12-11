@@ -12,10 +12,10 @@ The POC runs the API and the LangGraph orchestrator in one service. Every statef
 | Queue | Redis queue (Arq or Celery) | queue depth | `chat/stream` enqueues a job instead of calling `graph.astream` inline |
 | Workers | LangGraph agent workers | queue depth (KEDA) | same `build_graph()`; the worker publishes `emit()` events to Redis pub/sub |
 | Streaming | Redis pub/sub channel per run | n/a | the API's SSE generator subscribes to `run:{run_id}` instead of the local stream |
-| Rate limiting | Global token buckets in Redis (atomic Lua) | n/a | implement `BucketStore.take()`; `RateLimiter` is unchanged |
+| Rate limiting | Global token buckets in Redis (atomic Lua) | n/a | **implemented**: set `REDIS_URL` |
 | LLM | LLM gateway → Claude API **or** on-prem vLLM (continuous batching, GPU autoscaling) | tokens/s, GPU utilisation | `LLM_PROVIDER=onprem`, `ONPREM_BASE_URL` |
 | State | Postgres: LangGraph checkpointer, chat history, long-term memory, feedback, audit chain | managed HA | `build_graph(checkpointer=PostgresSaver(...))`; SQLite stores → Postgres |
-| Cache | Redis: sessions, JWT deny-list, retrieval cache | managed | `auth._revoked` → Redis set with TTL |
+| Sessions | Redis: server-side sessions (hashed ids, TTL) | managed | **implemented**: set `REDIS_URL` |
 | Retrieval | Pinecone serverless | managed | none (already managed) |
 | Tools | MCP services, sandbox service (gVisor/Firecracker) | per service | `MCP_TRANSPORT=http`; `run_sandboxed()` → remote call |
 

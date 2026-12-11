@@ -48,6 +48,7 @@ class Settings(BaseSettings):
     langsmith_project: str = "enterprise-ai-assistant"
 
     # Security
+    redis_url: str = ""  # e.g. redis://:password@redis:6379/0 ; empty = in-process stores
     auth_mode: str = "session"  # session (server-side) | jwt
     jwt_secret: str = "change-me-in-production"
     jwt_ttl_minutes: int = 480
