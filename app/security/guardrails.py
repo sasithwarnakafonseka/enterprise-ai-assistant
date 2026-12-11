@@ -20,7 +20,7 @@ from app.security.rbac import allowed_namespaces
 from app.security.redaction import find_sensitive, redact
 
 CITATION_RE = re.compile(r"\[([A-Z]{2,5}-[A-Za-z0-9-]+#[a-z0-9-]+)\]")
-CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f​-‏‪-‮⁠-⁤]")
+CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2060-\u2064]")
 
 # Canary embedded in the system prompt: if it ever appears in output, the
 # prompt leaked (direct or via an injection) and the answer is blocked.

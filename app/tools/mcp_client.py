@@ -61,7 +61,9 @@ async def _call_http(tool: str, args: dict):
     from mcp import ClientSession
     from mcp.client.streamable_http import streamablehttp_client
 
-    async with streamablehttp_client(get_settings().mcp_http_url) as (read, write, _):
+    s = get_settings()
+    headers = {"Authorization": f"Bearer {s.mcp_service_token}"} if s.mcp_service_token else None
+    async with streamablehttp_client(s.mcp_http_url, headers=headers) as (read, write, _):
         async with ClientSession(read, write) as session:
             await session.initialize()
             return await session.call_tool(tool, args)

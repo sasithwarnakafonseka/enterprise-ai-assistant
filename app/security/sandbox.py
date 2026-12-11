@@ -18,6 +18,7 @@ import ast
 import asyncio
 import json
 import sys
+import tempfile
 from pathlib import Path
 
 from app.core.errors import ToolTimeoutError, ToolValidationError
@@ -55,7 +56,7 @@ async def run_sandboxed(code: str, variables: dict, timeout: float = 10.0) -> di
     validate_code(code)
     proc = await asyncio.create_subprocess_exec(
         sys.executable, "-I", "-S", str(WORKER), stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE, env={}, cwd="/tmp")
+        stderr=asyncio.subprocess.PIPE, env={}, cwd=tempfile.gettempdir())
     payload = json.dumps({"code": code, "variables": variables}, default=str).encode()
     try:
         out, err = await asyncio.wait_for(proc.communicate(payload), timeout)

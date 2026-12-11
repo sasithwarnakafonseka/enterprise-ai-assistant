@@ -1,0 +1,10 @@
+# Module ownership: each team reviews and releases its own module independently.
+/app/agents/      @sasithwarnakafonseka
+/app/retrieval/   @sasithwarnakafonseka
+/app/security/    @sasithwarnakafonseka
+/app/tools/       @sasithwarnakafonseka
+/app/mcp_server/  @sasithwarnakafonseka
+/app/memory/      @sasithwarnakafonseka
+/app/llm/         @sasithwarnakafonseka
+/app/api/         @sasithwarnakafonseka
+/ui/              @sasithwarnakafonseka

@@ -1,0 +1,80 @@
+# Distributed deployment: each module runs as its own service and can be
+# scaled, versioned and replaced independently.
+#
+#   ui  ──HTTP/SSE──►  api (gateway + LangGraph orchestrator)  ──MCP/HTTP──►  mcp (enterprise data)
+#                         │
+#                         ├──► Pinecone (managed)   or   local index (on-prem)
+#                         ├──► LLM provider: Anthropic | OpenAI | on-prem (ollama profile)
+#                         └──► LangSmith (traces, redacted)
+#
+#   docker compose up --build                     # cloud LLM + Pinecone
+#   docker compose --profile onprem up --build    # adds a local Ollama model server
+name: enterprise-ai-assistant
+
+x-hardening: &hardening
+  read_only: true
+  tmpfs: ["/tmp"]
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: ["ALL"]
+  restart: unless-stopped
+
+services:
+  api:
+    <<: *hardening
+    build: .
+    image: enterprise-ai-assistant/api:1.0.0
+    env_file: .env
+    environment:
+      MCP_TRANSPORT: http
+      MCP_HTTP_URL: http://mcp:8001/mcp
+      SQLITE_PATH: /app/state/assistant.db
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports: ["8000:8000"]
+    volumes: ["api-data:/app/data/index", "api-db:/app/state"]
+    depends_on: [mcp]
+    networks: [frontend, backend]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 20s
+      retries: 3
+
+  mcp:
+    <<: *hardening
+    image: enterprise-ai-assistant/mcp:1.0.0
+    build: .
+    environment:
+      MCP_SERVICE_TOKEN: ${MCP_SERVICE_TOKEN:?set MCP_SERVICE_TOKEN in .env}
+      MCP_BIND_HOST: 0.0.0.0   # reachable only on the internal backend network
+    command: ["python", "-m", "app.mcp_server.server", "--http"]
+    expose: ["8001"]          # internal only: not published to the host
+    networks: [backend]
+
+  ui:
+    <<: *hardening
+    image: enterprise-ai-assistant/ui:1.0.0
+    build: .
+    environment:
+      API_URL: http://api:8000
+      HOME: /tmp
+    command: ["streamlit", "run", "ui/streamlit_app.py", "--server.port", "8501", "--server.address", "0.0.0.0"]
+    ports: ["8501:8501"]
+    depends_on: [api]
+    networks: [frontend]      # the UI cannot reach MCP or any backend service directly
+
+  ollama:                     # on-prem model server; pull models first: docker compose run --rm ollama pull llama3.1:8b
+                              # on-prem model server (LLM_PROVIDER=onprem, ONPREM_BASE_URL=http://ollama:11434/v1)
+    profiles: ["onprem"]
+    image: ollama/ollama:0.5.7
+    volumes: ["ollama:/root/.ollama"]
+    expose: ["11434"]
+    networks: [backend]
+
+networks:
+  frontend:
+  backend:
+    internal: true            # backend network has no route to the internet
+
+volumes:
+  api-data:
+  api-db:
+  ollama:

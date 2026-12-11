@@ -3,19 +3,27 @@
     python -m app.mcp_server.server            # stdio (spawned by the API)
     python -m app.mcp_server.server --http     # streamable HTTP on :8001 (docker compose)
 
-Server-side validation is independent of the client: the server never trusts
-that the caller already validated inputs (defence in depth).
+Security (defence in depth - the server never trusts the caller):
+* server-side input validation independent of the client
+* HTTP mode: service-to-service bearer token (MCP_SERVICE_TOKEN, constant-time
+  compare) and DNS-rebinding protection with an allowed-hosts list
+* only exposed on the internal docker network (not published to the host)
 """
 from __future__ import annotations
 
+import hmac
+import os
 import re
 import sys
 
 from mcp.server.fastmcp import FastMCP
+from mcp.server.transport_security import TransportSecuritySettings
 
-
-
-mcp = FastMCP("enterprise-data", host="0.0.0.0", port=8001)
+ALLOWED_HOSTS = os.getenv("MCP_ALLOWED_HOSTS", "mcp:8001,localhost:8001,127.0.0.1:8001").split(",")
+BIND_HOST = os.getenv("MCP_BIND_HOST", "127.0.0.1")  # compose sets 0.0.0.0 on the internal network
+mcp = FastMCP("enterprise-data", host=BIND_HOST, port=8001,
+              transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=True,
+                                                           allowed_hosts=ALLOWED_HOSTS))
 
 EMPLOYEES = [
     {"id": "E1001", "name": "Ruwan Jayasinghe", "title": "Payments SRE Lead", "department": "payments", "email": "ruwan.j@serendib.example", "on_call": True},
@@ -72,5 +80,28 @@ def incident_records(system: str = "", status: str = "") -> list[dict]:
     return [i for i in INCIDENTS if (not sy or sy in i["system"].lower()) and (not st or st == i["status"])][:20]
 
 
+class ServiceTokenMiddleware:
+    """Rejects HTTP calls without the shared service token (when one is configured)."""
+
+    def __init__(self, app, token: str):
+        self.app, self.token = app, token.encode()
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http" and self.token:
+            auth = dict(scope.get("headers", [])).get(b"authorization", b"")
+            if not hmac.compare_digest(auth, b"Bearer " + self.token):
+                await send({"type": "http.response.start", "status": 401,
+                            "headers": [(b"content-type", b"application/json")]})
+                await send({"type": "http.response.body", "body": b'{"error":"unauthorized"}'})
+                return
+        await self.app(scope, receive, send)
+
+
 if __name__ == "__main__":
-    mcp.run(transport="streamable-http" if "--http" in sys.argv else "stdio")
+    if "--http" in sys.argv:
+        import uvicorn
+
+        token = os.getenv("MCP_SERVICE_TOKEN", "")
+        uvicorn.run(ServiceTokenMiddleware(mcp.streamable_http_app(), token), host=BIND_HOST, port=8001)
+    else:
+        mcp.run(transport="stdio")

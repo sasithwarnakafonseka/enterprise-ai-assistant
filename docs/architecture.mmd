@@ -1,0 +1,52 @@
+flowchart LR
+  subgraph Client["Presentation tier"]
+    UI["Streamlit UI<br/>chat + live agent activity panel"]
+  end
+
+  subgraph API["API service (FastAPI, async)"]
+    GW["Gateway<br/>JWT auth · RBAC · token bucket<br/>input validation · security headers"]
+    subgraph Graph["LangGraph orchestrator"]
+      IG["Input guard<br/>injection scoring"] --> LM["Load memory"]
+      LM --> SUP{"Supervisor<br/>intent · decomposition · routing"}
+      SUP --> RA["Retrieval agent<br/>hybrid RAG"]
+      SUP --> RS["Research agent (RLM)<br/>plan → sandbox → batches → recursive sub-agents → aggregate"]
+      SUP --> TA["Tools agent<br/>MCP · Python analysis · admin"]
+      TA -.privileged.-> HITL["Human approval<br/>(interrupt)"]
+      RA --> RESP["Response agent<br/>streaming"]
+      RS --> RESP
+      TA --> RESP
+      HITL --> RESP
+      RESP --> VAL{"Validator<br/>citations · clearance · leakage · PII · brand"}
+      VAL -.retry.-> RESP
+      VAL --> MU["Memory update"]
+    end
+    EXEC["Secure tool executor<br/>RBAC · strict schemas · timeouts · audit"]
+    SBX["Sandbox<br/>isolated process · AST allow-list · rlimits"]
+    RET["Hybrid retriever<br/>namespaces = clearance · filters · rerank"]
+    LLMGW["LLM gateway<br/>primary → fallback → heuristic"]
+  end
+
+  subgraph Data["Data & external services"]
+    PC[("Pinecone<br/>sparse-dense index<br/>public/internal/confidential/restricted")]
+    LOC[("Local hybrid index<br/>fallback / on-prem")]
+    MEM[("SQLite<br/>long-term memory · feedback")]
+    AUD[("Audit log<br/>SHA-256 hash chain")]
+    MCP["MCP server<br/>employee directory · service catalog · incidents"]
+    LLM["LLM: Claude Sonnet/Haiku<br/>or on-prem (vLLM/Ollama)"]
+    LS["LangSmith<br/>redacted traces + feedback"]
+  end
+
+  UI -- "HTTPS + SSE" --> GW --> IG
+  TA --> EXEC
+  RA --> EXEC
+  EXEC --> SBX
+  EXEC -- "service token" --> MCP
+  EXEC --> RET
+  RS --> RET
+  RS --> SBX
+  RET --> PC
+  RET -. "outage" .-> LOC
+  SUP & RS & RESP --> LLMGW --> LLM
+  MU --> MEM
+  EXEC --> AUD
+  Graph -. traces .-> LS
