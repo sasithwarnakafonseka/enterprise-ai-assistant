@@ -1,0 +1,76 @@
+"""Central, typed configuration loaded from environment / .env."""
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=ROOT / ".env", extra="ignore")
+
+    # LLM
+    llm_provider: str = "anthropic"
+    anthropic_api_key: str = ""
+    openai_api_key: str = ""
+    llm_model_primary: str = "claude-sonnet-5-5"
+    llm_model_fast: str = "claude-haiku-5-5"
+    llm_fallback_model: str = "gpt-4o-mini"
+    llm_timeout_seconds: float = 60.0
+
+    # Retrieval
+    embedding_provider: str = "pinecone"
+    vector_backend: str = "pinecone"
+    pinecone_api_key: str = ""
+    pinecone_index: str = "bank-knowledge"
+    pinecone_cloud: str = "aws"
+    pinecone_region: str = "us-east-1"
+    hybrid_alpha: float = Field(0.6, ge=0.0, le=1.0)
+    rerank_enabled: bool = True
+    top_k: int = 8
+
+    # Observability
+    langsmith_tracing: bool = False
+    langsmith_api_key: str = ""
+    langsmith_project: str = "enterprise-ai-assistant"
+
+    # Security
+    jwt_secret: str = "change-me-in-production"
+    jwt_ttl_minutes: int = 480
+    brand_name: str = "Serendib Commercial Bank"
+    rate_limit_viewer: str = "10,0.1"
+    rate_limit_analyst: str = "20,0.2"
+    rate_limit_admin: str = "50,0.5"
+    max_input_chars: int = 4000
+
+    # MCP / tools
+    mcp_transport: str = "stdio"
+    mcp_http_url: str = "http://localhost:8001/mcp"
+    tool_timeout_seconds: float = 20.0
+
+    # RLM
+    rlm_batch_size: int = 4
+    rlm_max_depth: int = 2
+    rlm_max_docs: int = 40
+
+    # Paths
+    documents_dir: Path = ROOT / "data" / "documents"
+    index_dir: Path = ROOT / "data" / "index"
+    sqlite_path: Path = ROOT / "data" / "assistant.db"
+
+    api_url: str = "http://localhost:8000"
+    log_level: str = "INFO"
+
+    def bucket(self, role: str) -> tuple[float, float]:
+        raw = getattr(self, f"rate_limit_{role}", "10,0.1")
+        cap, refill = raw.split(",")
+        return float(cap), float(refill)
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

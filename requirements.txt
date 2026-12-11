@@ -1,0 +1,30 @@
+# Orchestration / LLM
+langgraph==1.3.2
+langchain-core==1.9.4
+langchain-anthropic==1.9.0
+langchain-openai==1.8.8
+langsmith==0.16.12
+
+# Retrieval
+pinecone==10.3.0
+numpy==2.5.3
+
+# API
+fastapi==0.167.0
+uvicorn[standard]==0.54.0
+sse-starlette==3.4.11
+httpx==0.29.0
+pydantic==2.13.5
+pydantic-settings==2.16.4
+PyJWT==2.15.0
+structlog==26.1.0
+
+# MCP (1.x FastMCP API)
+mcp==1.30.0
+
+# UI
+streamlit==1.68.0
+
+# Tests
+pytest==9.1.1
+pytest-asyncio==1.5.0
