@@ -2,21 +2,27 @@
 
 Defence in depth:
 1. AST allow-list: no imports, no dunder/private attribute access, no
-   eval/exec/open/getattr..., no global/nonlocal, no async, no class defs.
-2. Curated builtins only; helpers (Counter, statistics, math, date) injected.
-3. Separate OS process (spawn) with CPU-time and memory rlimits and a
-   wall-clock timeout; the process is killed on timeout.
-4. Only JSON-serialisable `result` crosses the process boundary, size-capped.
+   eval/exec/open/getattr..., no global/nonlocal, no class defs, no try/with.
+2. Fresh interpreter process (`python -I -S`: isolated mode, no site, no user
+   env vars) with an EMPTY environment, so no API keys are reachable.
+3. rlimits: CPU seconds, address space, open files, zero file writes.
+4. Wall-clock timeout; the process is killed on expiry.
+5. Curated builtins only; only JSON crosses the process boundary, size-capped.
+
+Swap point: `run_sandboxed` is the only entry point - it can be replaced by a
+call to a separate sandbox service (gVisor / Firecracker) without touching callers.
 """
 from __future__ import annotations
 
 import ast
 import asyncio
 import json
-import multiprocessing as mp
+import sys
+from pathlib import Path
 
 from app.core.errors import ToolTimeoutError, ToolValidationError
 
+WORKER = Path(__file__).with_name("sandbox_worker.py")
 FORBIDDEN_NAMES = {
     "eval", "exec", "compile", "open", "__import__", "globals", "locals", "vars", "getattr", "setattr",
     "delattr", "input", "breakpoint", "help", "exit", "quit", "memoryview", "type", "object", "super",
@@ -25,7 +31,6 @@ FORBIDDEN_NAMES = {
 FORBIDDEN_NODES = (ast.Import, ast.ImportFrom, ast.Global, ast.Nonlocal, ast.ClassDef, ast.AsyncFunctionDef,
                    ast.Await, ast.AsyncFor, ast.AsyncWith, ast.With, ast.Try, ast.Raise, ast.Delete)
 MAX_CODE_CHARS = 6000
-MAX_RESULT_CHARS = 50_000
 
 
 def validate_code(code: str) -> None:
@@ -46,54 +51,19 @@ def validate_code(code: str) -> None:
             raise ToolValidationError("dunder strings are not allowed")
 
 
-def _worker(code: str, variables_json: str, conn) -> None:  # runs in the child process
-    try:
-        import resource
-
-        resource.setrlimit(resource.RLIMIT_CPU, (5, 5))
-        resource.setrlimit(resource.RLIMIT_AS, (768 * 1024 * 1024, 768 * 1024 * 1024))
-    except Exception:
-        pass
-    import math
-    import statistics
-    from collections import Counter, defaultdict
-    from datetime import date, datetime, timedelta
-
-    printed: list[str] = []
-    safe_builtins = {n: __builtins__[n] if isinstance(__builtins__, dict) else getattr(__builtins__, n) for n in (
-        "len", "range", "sorted", "sum", "min", "max", "enumerate", "zip", "dict", "list", "set", "tuple", "str",
-        "int", "float", "bool", "round", "abs", "any", "all", "map", "filter", "isinstance", "reversed", "frozenset",
-        "ValueError", "KeyError", "Exception")}
-    safe_builtins["print"] = lambda *a: printed.append(" ".join(str(x) for x in a))
-    env = {"__builtins__": safe_builtins, "Counter": Counter, "defaultdict": defaultdict, "statistics": statistics,
-           "math": math, "date": date, "datetime": datetime, "timedelta": timedelta}
-    env.update(json.loads(variables_json))
-    try:
-        exec(compile(code, "<sandbox>", "exec"), env)  # noqa: S102 - validated + isolated process
-        result = env.get("result")
-        payload = json.dumps({"ok": True, "result": result, "stdout": printed[-20:]}, default=str)
-    except Exception as exc:  # report, never raise across the boundary
-        payload = json.dumps({"ok": False, "error": f"{type(exc).__name__}: {exc}", "stdout": printed[-20:]})
-    conn.send(payload[:MAX_RESULT_CHARS])
-    conn.close()
-
-
-def _run(code: str, variables: dict, timeout: float) -> dict:
-    ctx = mp.get_context("spawn")
-    parent, child = ctx.Pipe(duplex=False)
-    proc = ctx.Process(target=_worker, args=(code, json.dumps(variables, default=str), child), daemon=True)
-    proc.start()
-    child.close()
-    try:
-        if not parent.poll(timeout):
-            raise ToolTimeoutError(f"sandbox exceeded {timeout}s")
-        return json.loads(parent.recv())
-    finally:
-        if proc.is_alive():
-            proc.kill()
-        proc.join(1)
-
-
 async def run_sandboxed(code: str, variables: dict, timeout: float = 10.0) -> dict:
     validate_code(code)
-    return await asyncio.to_thread(_run, code, variables, timeout)
+    proc = await asyncio.create_subprocess_exec(
+        sys.executable, "-I", "-S", str(WORKER), stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE, env={}, cwd="/tmp")
+    payload = json.dumps({"code": code, "variables": variables}, default=str).encode()
+    try:
+        out, err = await asyncio.wait_for(proc.communicate(payload), timeout)
+    except asyncio.TimeoutError:
+        proc.kill()
+        await proc.wait()
+        raise ToolTimeoutError(f"sandbox exceeded {timeout}s") from None
+    if proc.returncode != 0 or not out:
+        return {"ok": False, "error": f"sandbox process exited with code {proc.returncode} "
+                                      f"(resource limit or crash)", "stdout": []}
+    return json.loads(out)

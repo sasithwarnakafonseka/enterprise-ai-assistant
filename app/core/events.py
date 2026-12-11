@@ -18,6 +18,14 @@ log = get_logger("agent.activity")
 EVENT_TYPES = {"node", "tool", "retrieval", "memory", "validation", "security", "plan", "error", "approval"}
 
 
+def emit_token(text: str, reset: bool = False) -> None:
+    """Streaming answer tokens (not logged individually). reset=True clears a rejected draft."""
+    try:
+        get_stream_writer()({"type": "token", "text": text, "reset": reset})
+    except Exception:
+        pass
+
+
 def emit(event_type: str, message: str, **data: Any) -> None:
     payload = {"type": event_type, "message": message, "ts": round(time.time(), 3), **data}
     log.info("activity", **payload)
