@@ -16,6 +16,7 @@ from app.api.deps import current_principal, require_role
 from app.api.schemas import ChaosRequest, ChatRequest, FeedbackRequest, LoginRequest, ResumeRequest, TokenResponse
 from app.core import chaos
 from app.core.config import get_settings
+from app.core.modules import check_compatibility
 from app.core.logging import get_logger
 from app.core.observability import send_feedback, tracer_callbacks
 from app.memory.store import get_memory
@@ -194,6 +195,7 @@ async def health(request: Request):
                     (agents, retrieval, ingestion, security, tools, memory, llm, mcp_server, api)},
         "llm_provider": s.llm_provider, "vector_backend": s.vector_backend, "embedding_provider": s.embedding_provider,
         "tracing": bool(tracer_callbacks()), "mcp_transport": s.mcp_transport, "active_faults": chaos.active(),
+        "module_compatibility": check_compatibility() or "ok",
         "session_store": type(sessions.store).__name__, "rate_limit_store": type(limiter.store).__name__,
         "app": getattr(app_pkg, "__version__", "1.0.0"),
     }

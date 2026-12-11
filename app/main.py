@@ -28,6 +28,10 @@ async def lifespan(app: FastAPI):
     s = get_settings()
     configure_logging(s.log_level)
     configure_tracing()
+    from app.core.modules import check_compatibility
+
+    if problems := check_compatibility():  # refuse to run an incompatible set of module versions
+        raise RuntimeError("incompatible module versions: " + "; ".join(problems))
     get_retriever()  # warm the index (self-builds the local index if missing)
     app.state.graph = build_graph()
     log.info("startup", llm=s.llm_provider, vector=s.vector_backend, environment=s.environment)
