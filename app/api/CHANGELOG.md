@@ -1,0 +1,11 @@
+# api changelog
+
+## 1.1.0 (2026-12-11)
+
+- feat(versioning): module version checks, per-module changelogs and compatibility rules
+- feat(ingestion): NAS document source with folder-based access classification
+- feat(security): Redis-backed server-side sessions and global token buckets
+- feat(security): server-side sessions as the default auth mode
+- feat(api): root endpoint pointing to UI, docs and health
+- feat(api,ui): FastAPI SSE gateway and Streamlit chat with live agent activity panel
+- chore: project skeleton, typed settings, structured logging, error taxonomy
