@@ -49,6 +49,54 @@ def _context_blocks(state: AgentState) -> dict:
     }
 
 
+def _counts(d: dict) -> str:
+    return ", ".join(f"{k}: {v}" for k, v in d.items()) or "-"
+
+
+def format_tool_result(tool: str, result) -> str:
+    """Readable rendering of tool output for the deterministic (no-LLM) answer path."""
+    try:
+        if tool == "employee_directory":
+            if not result:
+                return "**Employee directory:** no matching employees."
+            rows = [f"- **{e['name']}**, {e['title']} ({e['department']}) · {e['email']}"
+                    f"{' · 🟢 on call now' if e.get('on_call') else ''}" for e in result]
+            return "**Employee directory**\n" + "\n".join(rows)
+        if tool == "service_catalog":
+            rows = ["| Service | Owner | Tier | SLO | Status | Depends on |", "|---|---|---|---|---|---|"]
+            rows += [f"| {s['service']} | {s['owner']} | {s['tier']} | {s['slo']} | "
+                     f"{'🟠 ' if s['status'] != 'operational' else '🟢 '}{s['status']} | {', '.join(s['dependencies'])} |"
+                     for s in result]
+            return "**Service catalog (live)**\n\n" + "\n".join(rows)
+        if tool == "incident_records":
+            if not result:
+                return "**Incident tracker:** no matching incidents."
+            rows = ["| Incident | System | Severity | Date | Status | MTTR (min) |", "|---|---|---|---|---|---|"]
+            rows += [f"| {i['id']} | {i['system']} | {i['severity']} | {i['date']} | {i['status']} | "
+                     f"{i['mttr_min'] if i['mttr_min'] is not None else '-'} |" for i in result]
+            return "**Incident tracker (live)**\n\n" + "\n".join(rows)
+        if tool == "python_analysis":
+            r = result.get("result", {})
+            if isinstance(r, dict) and "incidents" in r:
+                return (f"**Analysis (sandboxed Python over {result.get('records_analysed', 0)} records)**\n"
+                        f"- Incidents: {r['incidents']}\n- By root cause: {_counts(r['by_root_cause'])}\n"
+                        f"- By severity: {_counts(r['by_severity'])}\n- By system: {_counts(r['by_system'])}\n"
+                        f"- Failed/delayed transactions: {r['failed_transactions_total']:,} total, "
+                        f"{r['failed_transactions_avg']:,} average per incident")
+            return f"**Analysis result:** {json.dumps(r, default=str)[:600]}"
+        if tool == "view_audit_log":
+            integrity = result["integrity"]
+            rows = [f"- #{e['seq']} **{e['actor']}** · {e['action']} · {e['outcome']}" for e in result["events"][:10]]
+            return (f"**Audit log:** hash chain {'✅ valid' if integrity['valid'] else '❌ TAMPERED'} "
+                    f"({integrity['entries']} entries)\n" + "\n".join(rows))
+        if tool == "reindex_documents":
+            return (f"**Re-index complete:** {result['documents']} documents, {result['chunks']} chunks indexed "
+                    f"(local index{' + Pinecone' if result.get('pinecone') else ''}).")
+    except (KeyError, TypeError):
+        pass
+    return f"**{tool}** returned: {json.dumps(result, default=str)[:700]}"
+
+
 def heuristic_answer(state: AgentState) -> str:
     brand = get_settings().brand_name
     intent = state.get("intent")
@@ -63,8 +111,7 @@ def heuristic_answer(state: AgentState) -> str:
         parts.append(state["research"]["summary"])
     for t in state.get("tool_results", []):
         if t["ok"]:
-            body = json.dumps(t["result"], default=str)
-            parts.append(f"**{t['tool']}** returned: {body[:700]}")
+            parts.append(format_tool_result(t["tool"], t["result"]))
         elif t["status"] == "denied":
             parts.append(f"I couldn't use **{t['tool']}**: your role ({state['user']['role']}) is not permitted "
                          f"to access it. Please contact an analyst or administrator if you need this data.")
