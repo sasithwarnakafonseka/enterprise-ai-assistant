@@ -1,0 +1,137 @@
+"""Hybrid retrieval service: the single entry point used by agents and tools.
+
+Flow:  role -> allowed namespaces -> (dense + sparse query encodings)
+       -> concurrent per-namespace queries (asyncio.gather)
+       -> merge -> rerank -> retrieved-content sanitisation -> attribution
+
+Failure handling: a Pinecone error switches this call to the local hybrid index
+(same scoring) and marks the result `degraded`, so the answer still arrives and
+the UI / trace show exactly why quality may differ.
+"""
+from __future__ import annotations
+
+import asyncio
+from dataclasses import dataclass, field
+from functools import lru_cache
+
+from langsmith import traceable
+
+from app.core.config import get_settings
+from app.core.errors import VectorStoreError
+from app.core.events import emit
+from app.core.logging import get_logger
+from app.retrieval.documents import catalog, load_chunks
+from app.retrieval.embeddings import HashingEmbedder, get_embedder
+from app.retrieval.rerank import Reranker
+from app.retrieval.sparse import BM25Encoder
+from app.retrieval.stores import Hit, LocalHybridStore, PineconeHybridStore
+from app.security.content_guard import sanitize_retrieved
+from app.security.rbac import allowed_namespaces
+
+log = get_logger(__name__)
+
+
+@dataclass
+class RetrievalResult:
+    hits: list[Hit]
+    backend: str
+    reranker: str
+    namespaces: list[str]
+    degraded: bool = False
+    notes: list[str] = field(default_factory=list)
+
+
+class HybridRetriever:
+    def __init__(self):
+        s = self.settings = get_settings()
+        self.bm25_path = s.index_dir / "bm25.json"
+        self.local = LocalHybridStore(s.index_dir / "local_index.json")
+        self.local_embedder = HashingEmbedder()
+        if not (self.bm25_path.exists() and self.local.load()):
+            self._build_local()
+        self.bm25 = BM25Encoder.load(self.bm25_path)
+        self.embedder = get_embedder()
+        self.remote = None
+        if s.vector_backend == "pinecone" and s.pinecone_api_key:
+            self.remote = PineconeHybridStore(s.pinecone_api_key, s.pinecone_index, self.embedder.dimension)
+        self.reranker = Reranker()
+        self._catalog = catalog(load_chunks(s.documents_dir))
+
+    def _build_local(self) -> None:
+        """Self-healing: build the local index from documents if it is missing."""
+        chunks = load_chunks(self.settings.documents_dir)
+        bm25 = BM25Encoder().fit([c.text for c in chunks])
+        bm25.save(self.bm25_path)
+        dense = [self.local_embedder._vec(c.text) for c in chunks]
+        self.local.build(chunks, dense, [bm25.encode_document(c.text) for c in chunks])
+        log.info("local_index.built", chunks=len(chunks))
+
+    def catalog_for(self, role: str) -> list[dict]:
+        ns = allowed_namespaces(role)
+        return [d for d in self._catalog if d["access_level"] in ns]
+
+    @traceable(run_type="retriever", name="hybrid_search")
+    async def search(self, query: str, role: str, *, filters: dict | None = None, top_k: int | None = None,
+                     rerank: bool = True) -> RetrievalResult:
+        s = self.settings
+        top_k = top_k or s.top_k
+        namespaces = allowed_namespaces(role)
+        # a caller-supplied access_level filter may only NARROW the role's clearance
+        if filters and "access_level" in filters:
+            req = filters.pop("access_level")
+            req = req.get("$in", [req]) if isinstance(req, dict) else [req]
+            namespaces = [n for n in namespaces if n in req]
+        sparse = self.bm25.encode_query(query)
+        candidates = top_k * 3 if rerank else top_k
+        emit("retrieval", "Hybrid search started", query=query, namespaces=namespaces, filters=filters or {},
+             alpha=s.hybrid_alpha)
+
+        backend, degraded, notes = "local", False, []
+        hits: list[Hit] = []
+        if self.remote is not None:
+            try:
+                dense = await self.embedder.embed_query(query)
+                results = await asyncio.gather(*[
+                    self.remote.query(dense, sparse, namespace=ns, top_k=candidates, flt=filters,
+                                      alpha=s.hybrid_alpha) for ns in namespaces])
+                hits = [h for r in results for h in r]
+                backend = "pinecone"
+            except VectorStoreError as exc:
+                degraded = True
+                notes.append("Vector database unavailable - answered from the local fallback index.")
+                emit("error", "Pinecone failed; falling back to local hybrid index", error=str(exc))
+                log.warning("retrieval.degraded", error=str(exc))
+        if backend == "local":
+            dense = await self.local_embedder.embed_query(query)
+            results = await asyncio.gather(*[
+                self.local.query(dense, sparse, namespace=ns, top_k=candidates, flt=filters,
+                                 alpha=s.hybrid_alpha) for ns in namespaces])
+            hits = [h for r in results for h in r]
+
+        hits.sort(key=lambda h: h.score, reverse=True)
+        reranker = "disabled"
+        if rerank:
+            hits, reranker = await self.reranker.rerank(query, hits[:candidates], top_k)
+        hits = hits[:top_k]
+
+        for h in hits:  # retrieved-content validation
+            h.text, flags = sanitize_retrieved(h.text)
+            if flags:
+                h.flags = flags
+                emit("security", f"Neutralised instruction-like content in {h.id}", chunk=h.id, flags=flags)
+
+        emit("retrieval", f"Retrieved {len(hits)} chunks via {backend} (+{reranker} rerank)",
+             backend=backend, degraded=degraded, results=[
+                 {"id": h.id, "score": round(h.score, 3), "dense": _r(h.dense_score), "sparse": _r(h.sparse_score),
+                  "rerank": h.rerank_score, "access": h.metadata.get("access_level")} for h in hits])
+        return RetrievalResult(hits=hits, backend=backend, reranker=reranker, namespaces=namespaces,
+                               degraded=degraded, notes=notes)
+
+
+def _r(x):
+    return None if x is None else round(x, 3)
+
+
+@lru_cache
+def get_retriever() -> HybridRetriever:
+    return HybridRetriever()
