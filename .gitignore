@@ -8,3 +8,4 @@ data/*.db
 *.log
 .DS_Store
 logs/
+data/nas_documents/

@@ -1,0 +1,43 @@
+# Internal documents from a NAS
+
+The assistant indexes documents straight from the bank's NAS (file server). The share's folder structure **is** the access policy.
+
+```
+NAS share ──(read-only)──► parse (md · txt · pdf · docx) ──► classify by folder ──► index (Pinecone + local)
+```
+
+## Folder convention
+```
+<access level>/<department>/<any subfolders>/<file>
+confidential/payments/architecture/card-switch-design.docx
+internal/operations/runbooks/failover-runbook.md
+```
+| First folder | Who can see it |
+|---|---|
+| `public`, `internal` | viewer, analyst, admin |
+| `confidential` | analyst, admin |
+| `restricted` | admin |
+| **anything else, or a file at the root** | **admin only (classified `restricted`, fail-closed)** |
+
+The document type (incident, runbook, policy, architecture, spec, meeting notes) is inferred from folder and file names. The department is the second folder.
+
+## Connecting
+| Option | Settings | When |
+|---|---|---|
+| Mounted share (recommended) | `NAS_PATH=/Volumes/knowledge` (macOS) or `/mnt/nas/knowledge` (Linux), mounted **read-only** | the OS handles AD/Kerberos auth |
+| Direct SMB 3 | `NAS_SMB_SERVER`, `NAS_SMB_SHARE`, `NAS_SMB_BASE_PATH`, `NAS_SMB_USERNAME`, `NAS_SMB_PASSWORD` | no mount available; encryption and signing are **required** |
+
+## Running a sync
+* CLI: `python scripts/sync_nas.py` (or `--path <folder>` to try any folder)
+* Chat (admin): "sync the NAS documents" → **human approval** → sync → re-index. The sync is audited.
+
+## Security
+* Read-only: nothing on the share is ever written, renamed or deleted. Use a read-only service account.
+* Path containment: no `..` escapes, and symlinks are skipped and refused.
+* Only `.md .txt .pdf .docx`, max 25 MB each. Hidden, temp and lock files are skipped. Encrypted PDFs are skipped.
+* Unclassified folders are visible to admins only.
+* NAS text is untrusted: prompt-injection lines are neutralised at retrieval like every other document.
+* SMB credentials come only from the environment or a secret store, and are redacted from logs.
+
+## Incremental behaviour
+A manifest keeps the SHA-256 of every file. Only new or changed files are parsed. Files deleted on the NAS are removed from the knowledge base, including their Pinecone vectors. One corrupt or scanned (image-only) PDF is reported and skipped; it never stops the sync. Scanned PDFs need OCR, which is a listed next step.

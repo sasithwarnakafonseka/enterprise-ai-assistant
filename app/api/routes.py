@@ -10,7 +10,7 @@ from langgraph.types import Command
 from sse_starlette.sse import EventSourceResponse
 
 import app as app_pkg
-from app import agents, api, llm, mcp_server, memory, retrieval, security, tools
+from app import agents, api, ingestion, llm, mcp_server, memory, retrieval, security, tools
 from app.agents.supervisor import heuristic_route
 from app.api.deps import current_principal, require_role
 from app.api.schemas import ChaosRequest, ChatRequest, FeedbackRequest, LoginRequest, ResumeRequest, TokenResponse
@@ -191,7 +191,7 @@ async def health(request: Request):
     return {
         "status": "ok",
         "modules": {m.__name__.split(".")[-1]: m.__version__ for m in
-                    (agents, retrieval, security, tools, memory, llm, mcp_server, api)},
+                    (agents, retrieval, ingestion, security, tools, memory, llm, mcp_server, api)},
         "llm_provider": s.llm_provider, "vector_backend": s.vector_backend, "embedding_provider": s.embedding_provider,
         "tracing": bool(tracer_callbacks()), "mcp_transport": s.mcp_transport, "active_faults": chaos.active(),
         "session_store": type(sessions.store).__name__, "rate_limit_store": type(limiter.store).__name__,

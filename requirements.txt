@@ -20,6 +20,11 @@ PyJWT==2.15.0
 structlog==26.1.0
 redis==5.2.1
 
+# NAS ingestion
+smbprotocol==1.15.0
+pypdf==5.4.0
+python-docx==1.1.2
+
 # MCP (1.x FastMCP API)
 mcp==1.30.0
 

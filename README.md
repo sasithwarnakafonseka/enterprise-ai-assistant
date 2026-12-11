@@ -11,6 +11,7 @@ An enterprise-grade conversational assistant for a commercial bank's internal kn
 - **Security**: RBAC at the data, tool and output layers; prompt-injection defence for both user input and retrieved content; a process-isolated sandbox; citation and clearance validation; PII and secret redaction (including in traces); a hash-chained audit log; JWT, lockout and token-bucket rate limiting. See [docs/SECURITY.md](docs/SECURITY.md).
 - **Observability**: the live agent activity panel in the UI, plus LangSmith traces of every turn, agent transition, retrieval, tool and MCP call, and user feedback.
 - **Plug-and-play and distributed**: swap LLM (cloud ↔ on-prem), embeddings, vector DB, auth, tools or agents through configuration or contracts. Separate `ui`, `api` and `mcp` services, each module versioned independently. See [docs/MODULES.md](docs/MODULES.md).
+- **NAS ingestion**: indexes internal documents (md, txt, pdf, docx) from a mounted share or directly over encrypted SMB 3; the share's folder structure is the access policy, and unclassified files are admin-only. See [docs/NAS.md](docs/NAS.md).
 - **Production scaling path**: stateless FastAPI replicas → Redis job queue → autoscaled LangGraph workers, global Redis rate limiter, Postgres checkpointer, Claude or on-prem vLLM. See [docs/SCALING.md](docs/SCALING.md).
 - **Graceful degradation**: Pinecone → local index; LLM → fallback model → extractive answer; MCP → circuit breaker. Admins can trigger each failure live from the UI.
 

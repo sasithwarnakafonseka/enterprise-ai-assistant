@@ -8,6 +8,7 @@ Each package under `app/` is a module with its own `__version__`, its own owner 
 | `app/retrieval` | `get_retriever().search(...)`, `RetrievalResult`, `Hit` | `app/retrieval/__init__.py` |
 | `app/security` | `rbac`, `auth.verify_token`, `guardrails`, `run_sandboxed`, `get_audit` | `app/security/__init__.py` |
 | `app/tools` | `@tool`, `execute(...)`, `ToolOutcome` | `app/tools/__init__.py` |
+| `app/ingestion` | `DocumentSource` (`list_files`, `read_bytes`), `sync()` | `app/ingestion/__init__.py` |
 | `app/memory` | `get_memory()` | `app/memory/__init__.py` |
 | `app/llm` | `get_llm().structured/generate/stream` | `app/llm/__init__.py` |
 | `app/mcp_server` | MCP tool names and argument schemas | `app/mcp_server/__init__.py` |

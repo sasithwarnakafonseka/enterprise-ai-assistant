@@ -168,6 +168,20 @@ class PineconeHybridStore:
                 self.index.upsert(vectors=vectors[i:i + 50], namespace=ns)
             log.info("pinecone.upsert", namespace=ns, count=len(vectors))
 
+    def delete_documents(self, doc_ids: list[str]) -> int:
+        """Remove every chunk of the given documents (ids are '<doc_id>#<section>')."""
+        from app.security.rbac import ACCESS_LEVELS
+
+        removed = 0
+        for ns in ACCESS_LEVELS:
+            for doc_id in doc_ids:
+                for page in self.index.list(prefix=f"{doc_id}#", namespace=ns):
+                    ids = list(page)
+                    if ids:
+                        self.index.delete(ids=ids, namespace=ns)
+                        removed += len(ids)
+        return removed
+
     def _query(self, dense, sparse, namespace, top_k, flt, alpha):
         kwargs = dict(vector=[v * alpha for v in dense], top_k=top_k, namespace=namespace,
                       include_metadata=True)

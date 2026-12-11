@@ -21,7 +21,7 @@ from app.core.config import get_settings
 from app.core.errors import VectorStoreError
 from app.core.events import emit
 from app.core.logging import get_logger
-from app.retrieval.documents import catalog, load_chunks
+from app.retrieval.documents import catalog, load_corpus
 from app.retrieval.embeddings import HashingEmbedder, get_embedder
 from app.retrieval.rerank import Reranker
 from app.retrieval.sparse import BM25Encoder
@@ -56,11 +56,11 @@ class HybridRetriever:
         if s.vector_backend == "pinecone" and s.pinecone_api_key:
             self.remote = PineconeHybridStore(s.pinecone_api_key, s.pinecone_index, self.embedder.dimension)
         self.reranker = Reranker()
-        self._catalog = catalog(load_chunks(s.documents_dir))
+        self._catalog = catalog(load_corpus())
 
     def _build_local(self) -> None:
         """Self-healing: build the local index from documents if it is missing."""
-        chunks = load_chunks(self.settings.documents_dir)
+        chunks = load_corpus()
         bm25 = BM25Encoder().fit([c.text for c in chunks])
         bm25.save(self.bm25_path)
         dense = [self.local_embedder._vec(c.text) for c in chunks]

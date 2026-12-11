@@ -53,6 +53,8 @@ def heuristic_tools(question: str, intent: str) -> ToolPlan:
     calls: list[ToolCall] = []
     if "reindex" in q or "re-index" in q or "rebuild the index" in q:
         calls.append(ToolCall(tool="reindex_documents", args={"reason": question[:180]}, reason="admin request"))
+    if "nas" in q.split() or "network share" in q or "file server" in q:
+        calls.append(ToolCall(tool="sync_nas", args={"reason": question[:180]}, reason="NAS document sync"))
     if "audit" in q:
         calls.append(ToolCall(tool="view_audit_log", args={"limit": 15}, reason="audit review"))
     services = ["card switch", "payment gateway", "interbank gateway", "merchant routing", "core banking batch",

@@ -13,7 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.core.config import get_settings  # noqa: E402
-from app.retrieval.documents import load_chunks  # noqa: E402
+from app.retrieval.documents import load_corpus  # noqa: E402
 from app.retrieval.embeddings import HashingEmbedder, get_embedder  # noqa: E402
 from app.retrieval.sparse import BM25Encoder  # noqa: E402
 from app.retrieval.stores import LocalHybridStore, PineconeHybridStore  # noqa: E402
@@ -21,7 +21,7 @@ from app.retrieval.stores import LocalHybridStore, PineconeHybridStore  # noqa: 
 
 async def ingest(local_only: bool = False) -> dict:
     s = get_settings()
-    chunks = load_chunks(s.documents_dir)
+    chunks = load_corpus()
     bm25 = BM25Encoder().fit([c.text for c in chunks])
     bm25.save(s.index_dir / "bm25.json")
     sparse = [bm25.encode_document(c.text) for c in chunks]

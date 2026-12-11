@@ -90,6 +90,13 @@ def format_tool_result(tool: str, result) -> str:
             rows = [f"- #{e['seq']} **{e['actor']}** · {e['action']} · {e['outcome']}" for e in result["events"][:10]]
             return (f"**Audit log:** hash chain {'✅ valid' if integrity['valid'] else '❌ TAMPERED'} "
                     f"({integrity['entries']} entries)\n" + "\n".join(rows))
+        if tool == "sync_nas":
+            idx = result.get("index") or {}
+            return (f"**NAS sync ({result['source']}):** {result['scanned']} files scanned · {result['added']} added · "
+                    f"{result['updated']} updated · {result['removed']} removed · {result['unchanged']} unchanged"
+                    f"{' · ' + str(len(result['failed'])) + ' failed' if result['failed'] else ''}\n"
+                    f"- By access level: {_counts(result['by_access_level'])}"
+                    + (f"\n- Index now holds {idx['documents']} documents / {idx['chunks']} chunks" if idx else ""))
         if tool == "reindex_documents":
             return (f"**Re-index complete:** {result['documents']} documents, {result['chunks']} chunks indexed "
                     f"(local index{' + Pinecone' if result.get('pinecone') else ''}).")

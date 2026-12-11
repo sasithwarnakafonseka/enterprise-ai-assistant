@@ -98,6 +98,20 @@ async def reindex_documents(args: ReindexArgs, *, user: dict, context: dict):
     return summary
 
 
+class SyncNasArgs(StrictArgs):
+    reason: str = Field(min_length=3, max_length=200)
+
+
+@tool("sync_nas", "ADMIN: sync internal documents from the NAS share and re-index changes (requires approval).",
+      SyncNasArgs, timeout=300)
+async def sync_nas(args: SyncNasArgs, *, user: dict, context: dict):
+    from scripts.sync_nas import run
+
+    result = await run()
+    get_retriever.cache_clear()
+    return result
+
+
 class AuditArgs(StrictArgs):
     limit: int = Field(20, ge=1, le=100)
 

@@ -51,7 +51,8 @@ def heuristic_route(question: str) -> RouteDecision:
 
     if words & {"hi", "hello", "hey", "thanks", "thank"} and len(words) <= 5:
         return RouteDecision(intent="smalltalk", rationale="greeting")
-    if any(k in q for k in ("reindex", "re-index", "rebuild the index", "audit log", "audit trail")):
+    if any(k in q for k in ("reindex", "re-index", "rebuild the index", "audit log", "audit trail", "sync the nas",
+                            "nas sync", "sync nas", "network share", "file server")):
         return RouteDecision(intent="admin_action", agents=["tools"], rationale="administrative operation")
     research = any(k in q for k in ("summari", "recurring", "patterns", "trend", "across all", "all outage",
                                     "all incident", "root causes", "compare", "over the year", "last year"))

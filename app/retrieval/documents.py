@@ -90,6 +90,16 @@ def load_chunks(directory: Path) -> list[Chunk]:
     return out
 
 
+def load_corpus() -> list[Chunk]:
+    """All indexed sources: the bundled documents plus anything synced from the NAS."""
+    from app.core.config import get_settings
+
+    out: list[Chunk] = []
+    for d in get_settings().corpus_dirs():
+        out.extend(load_chunks(d))
+    return out
+
+
 def catalog(chunks: list[Chunk]) -> list[dict]:
     """Document-level catalog (metadata + section names, no content).
 

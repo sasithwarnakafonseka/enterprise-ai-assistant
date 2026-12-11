@@ -33,12 +33,12 @@ TOOL_PERMISSIONS: dict[Role, set[str]] = {
     Role.ANALYST: {"knowledge_search", "python_analysis", "employee_directory", "service_catalog", "incident_records"},
     Role.ADMIN: {
         "knowledge_search", "python_analysis", "employee_directory", "service_catalog", "incident_records",
-        "reindex_documents", "view_audit_log",
+        "reindex_documents", "view_audit_log", "sync_nas",
     },
 }
 
 # Tools that change state or expose sensitive operations: require human approval.
-APPROVAL_REQUIRED = {"reindex_documents"}
+APPROVAL_REQUIRED = {"reindex_documents", "sync_nas"}
 
 
 def allowed_namespaces(role: Role | str) -> list[str]:

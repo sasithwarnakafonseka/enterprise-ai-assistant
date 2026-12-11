@@ -71,6 +71,16 @@ class Settings(BaseSettings):
 
     # Paths
     documents_dir: Path = ROOT / "data" / "documents"
+    nas_cache_dir: Path = ROOT / "data" / "nas_documents"
+
+    # NAS document source: a mounted share (NAS_PATH) or direct SMB 3 (NAS_SMB_*)
+    nas_path: str = ""
+    nas_smb_server: str = ""
+    nas_smb_share: str = ""
+    nas_smb_base_path: str = ""
+    nas_smb_username: str = ""
+    nas_smb_password: str = ""
+    nas_smb_port: int = 445
     index_dir: Path = ROOT / "data" / "index"
     sqlite_path: Path = ROOT / "data" / "assistant.db"
 
@@ -88,6 +98,9 @@ class Settings(BaseSettings):
                 raise ValueError("JWT_SECRET must be set to >= 32 random characters in production")
             self.jwt_secret = secrets.token_urlsafe(48)
         return self
+
+    def corpus_dirs(self) -> list[Path]:
+        return [d for d in (self.documents_dir, self.nas_cache_dir) if d.exists()]
 
     def bucket(self, role: str) -> tuple[float, float]:
         raw = getattr(self, f"rate_limit_{role}", "10,0.1")
