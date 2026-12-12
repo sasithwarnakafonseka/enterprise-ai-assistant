@@ -161,6 +161,14 @@ class HybridRetriever:
             if len(kept) < len(hits):
                 emit("retrieval", f"Dropped {len(hits) - len(kept)} unrelated sections (relevance < {floor:.2f})")
             hits = kept
+        elif rerank and hits and reranker == "lexical":
+            # the lexical scores are not calibrated, but they are comparable within one question: keep sections
+            # close to the best match instead of padding the answer with weakly related ones
+            cut = best * s.lexical_relative_floor
+            kept = [h for h in hits if (h.rerank_score or 0.0) >= cut]
+            if len(kept) < len(hits):
+                emit("retrieval", f"Dropped {len(hits) - len(kept)} weakly related sections")
+            hits = kept
 
         hits = [h for h in hits if scope.allows(h.metadata)]  # defence in depth after the store's own filter
         for h in hits:  # retrieved-content validation

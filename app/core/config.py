@@ -46,6 +46,7 @@ class Settings(BaseSettings):
     # instead of stitching unrelated sources together (calibrated with `make eval`; 0 disables)
     pinecone_candidates: int = 12  # results fetched per access level before Pinecone's reranker
     min_relevance_local: float = 0.30
+    lexical_relative_floor: float = 0.6  # offline reranker: keep sections scoring >= 60% of the best one
     min_relevance_pinecone: float = 0.02  # bge-reranker-v2-m3: relevant ~0.9+, unrelated <0.05 (measured)
 
     # Observability
