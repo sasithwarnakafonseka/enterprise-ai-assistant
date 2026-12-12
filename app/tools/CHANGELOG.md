@@ -1,5 +1,9 @@
 # tools changelog
 
+## 1.2.1 (2026-12-12)
+
+- feat(eval): golden evaluation set with quality and safety gates, and fixes it found
+
 ## 1.2.0 (2026-12-12)
 
 - feat(tools): our bank's public product data from the AnybanQ MCP, scoped to our bank only
