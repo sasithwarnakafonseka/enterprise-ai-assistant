@@ -39,3 +39,19 @@ The assistant is a bank's internal system, so the threat model assumes **every i
 - Run the sandbox as a separate gVisor/Firecracker service (`run_sandboxed` is the only call site).
 - Add an LLM-based injection classifier as a second opinion next to the pattern scorer.
 - Use mTLS between services, secrets from a vault, and WORM storage for the audit log.
+
+## Per-account knowledge access
+
+On top of role-based access, an administrator can narrow what each person's Knowledge Assistant may search and cite
+(Admin console → Accounts → Manage account → Knowledge access):
+
+| Setting | Meaning | Rule |
+|---|---|---|
+| Highest classification | public / internal / confidential / restricted | Can only lower the role's maximum, never raise it |
+| Departments | e.g. payments, hr, treasury | Empty = all. Public documents stay visible to everyone |
+| Document types | policy, runbook, incident, architecture, product_spec, meeting_notes | Empty = all |
+
+Enforcement is layered: the levels decide which vector-store namespaces are queried, departments and types become a
+metadata filter on the query, results are filtered again after retrieval, and the output validator removes any
+citation outside the caller's scope. The scope is read from the account store on every request, so a change applies
+to the person's next question and every change is written to the audit log.
