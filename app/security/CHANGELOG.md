@@ -1,5 +1,9 @@
 # security changelog
 
+## 1.3.0 (2026-12-12)
+
+- feat(admin): account management, activity log and per-account history
+
 ## 1.2.3 (2026-12-12)
 
 - fix(dev): own Redis on port 6380 so a Homebrew Redis on 6379 can no longer break login
