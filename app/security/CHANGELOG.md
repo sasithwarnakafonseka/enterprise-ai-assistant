@@ -1,5 +1,9 @@
 # security changelog
 
+## 1.5.1 (2026-12-12)
+
+- feat(security): stay signed in across page refresh; server enforces temporary-password change
+
 ## 1.5.0 (2026-12-12)
 
 - feat(eval): golden evaluation set with quality and safety gates, and fixes it found
