@@ -32,7 +32,7 @@ The same folder convention applies to object keys under `S3_PREFIX`, for example
 
 | Where | Settings |
 |---|---|
-| Local development | `make dev` starts **MinIO** on 127.0.0.1:9000 (console :9001) when it is installed (`brew install minio/stable/minio`). It creates one local account (keys in `data/minio/.credentials`, mode 600), creates the `bank-knowledge` bucket with versioning, uploads the sample documents and syncs them. No AWS account is needed. |
+| Local development | `make dev` starts a local S3 on 127.0.0.1:9000: **MinIO** if it is already installed (persistent, console on :9001), otherwise the built-in Python S3 server that installs with the project (MinIO no longer ships Homebrew downloads). It creates one local account (keys in `data/minio/.credentials`, mode 600), creates the `bank-knowledge` bucket with versioning, uploads the sample documents and syncs them. No AWS account is needed. |
 | AWS | `S3_BUCKET`, `S3_PREFIX`, `S3_REGION`; leave the keys empty to use the instance's IAM role |
 
 Give the assistant a **read-only** identity: `s3:ListBucket` on the bucket (limited to the prefix) and `s3:GetObject` on `bucket/prefix/*`, nothing else. TLS is required for every endpoint except a local MinIO. A file's front-matter may supply its id, title and tags, but **never** its access level or department: those come only from the folder.

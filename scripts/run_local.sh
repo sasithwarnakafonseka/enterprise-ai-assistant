@@ -43,9 +43,11 @@ if [[ -z "${REDIS_URL:-}" ]] && command -v redis-server >/dev/null; then
   fi
 fi
 
-# local S3 (MinIO): start one if installed and no S3 is configured (brew install minio/stable/minio)
-MINIO_PID=""
-if [[ -z "${S3_BUCKET:-}" ]] && ! grep -qs '^S3_BUCKET=.' .env && command -v minio >/dev/null; then
+# local S3: no S3 configured -> start one on 127.0.0.1:9000.
+#   MinIO if it is already installed (persistent, has a web console), otherwise the
+#   pure-Python S3 server installed with the project (no Homebrew, no download, re-seeded each run).
+MINIO_PID=""; S3_KIND=""
+if [[ -z "${S3_BUCKET:-}" ]] && ! grep -qs '^S3_BUCKET=.' .env && { command -v minio >/dev/null || command -v moto_server >/dev/null; }; then
   mkdir -p data/minio
   CRED=data/minio/.credentials
   if [[ ! -f "$CRED" ]]; then   # one local "account", created once and reused (MinIO needs the same root keys)
@@ -56,13 +58,23 @@ if [[ -z "${S3_BUCKET:-}" ]] && ! grep -qs '^S3_BUCKET=.' .env && command -v min
   set -a; source "$CRED"; set +a
   lsof -ti:9000,9001 | xargs kill 2>/dev/null || true
   for i in $(seq 1 20); do lsof -ti:9000 >/dev/null || break; sleep 0.25; done
-  minio server data/minio/store --address 127.0.0.1:9000 --console-address 127.0.0.1:9001 > logs/minio.log 2>&1 &
+  if command -v minio >/dev/null; then
+    minio server data/minio/store --address 127.0.0.1:9000 --console-address 127.0.0.1:9001 > logs/minio.log 2>&1 &
+    S3_KIND=minio
+  else
+    moto_server -H 127.0.0.1 -p 9000 > logs/s3.log 2>&1 &
+    S3_KIND=python
+  fi
   MINIO_PID=$!
   export INCLUDE_SAMPLE_DOCUMENTS=false   # the samples now come from S3, so do not index them twice
   export S3_BUCKET=bank-knowledge S3_ENDPOINT_URL=http://127.0.0.1:9000 \
          S3_ACCESS_KEY_ID="$MINIO_ROOT_USER" S3_SECRET_ACCESS_KEY="$MINIO_ROOT_PASSWORD"
-  for i in $(seq 1 20); do curl -sf http://127.0.0.1:9000/minio/health/live >/dev/null && break; sleep 0.5; done
-  python scripts/s3_local.py seed
+  for i in $(seq 1 30); do curl -s -o /dev/null http://127.0.0.1:9000/ && break; sleep 0.5; done
+  if python scripts/s3_local.py seed; then :; else
+    echo "  local S3 did not start (see logs/) - using the built-in sample documents"
+    kill $MINIO_PID 2>/dev/null || true; MINIO_PID=""; S3_KIND=""
+    unset S3_BUCKET S3_ENDPOINT_URL S3_ACCESS_KEY_ID S3_SECRET_ACCESS_KEY; export INCLUDE_SAMPLE_DOCUMENTS=true
+  fi
 fi
 
 # pull documents from the configured source (S3, SMB or mounted NAS) and re-index what changed
@@ -85,9 +97,10 @@ echo "  API service : http://127.0.0.1:8000/docs (pid $API_PID, logs/api.log)"
 echo "  UI          : http://localhost:8501     (pid $UI_PID, logs/ui.log)"
 if [[ -n "$REDIS_PID" ]]; then echo "  Redis       : 127.0.0.1:$REDIS_PORT (pid $REDIS_PID, password-protected, sessions + rate limits)"
 else echo "  Redis       : not installed - using in-memory stores (brew install redis)"; fi
-if [[ -n "$MINIO_PID" ]]; then echo "  Local S3    : http://127.0.0.1:9001 console, bucket $S3_BUCKET (login in data/minio/.credentials)"
+if [[ "$S3_KIND" == minio ]]; then echo "  Local S3    : MinIO, http://127.0.0.1:9001 console, bucket $S3_BUCKET (login in data/minio/.credentials)"
+elif [[ "$S3_KIND" == python ]]; then echo "  Local S3    : http://127.0.0.1:9000, bucket $S3_BUCKET (built-in S3 server, documents seeded each run)"
 elif [[ -n "${S3_BUCKET:-}" ]]; then echo "  S3          : bucket $S3_BUCKET (configured)"
-else echo "  Local S3    : not installed (brew install minio/stable/minio)"; fi
+else echo "  Local S3    : off - using the built-in sample documents"; fi
 echo ""
 echo "  Users: viewer/viewer123 · analyst/analyst123 · admin/admin123"
 echo "  Module versions: $(curl -s http://127.0.0.1:8000/health | python -c 'import sys,json;print(json.load(sys.stdin)["modules"])')"

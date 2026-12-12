@@ -38,4 +38,4 @@ streamlit==1.68.0
 pytest==9.1.1
 pytest-asyncio==1.5.0
 fakeredis[lua]==2.26.2
-moto[s3]==5.0.28
+moto[s3,server]==5.0.28

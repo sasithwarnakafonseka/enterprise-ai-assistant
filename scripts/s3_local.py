@@ -34,7 +34,8 @@ def seed() -> dict:
     s3, s = client()
     existing = {b["Name"] for b in s3.list_buckets().get("Buckets", [])}
     if s.s3_bucket not in existing:
-        s3.create_bucket(Bucket=s.s3_bucket)
+        kw = {} if s.s3_region == "us-east-1" else {"CreateBucketConfiguration": {"LocationConstraint": s.s3_region}}
+        s3.create_bucket(Bucket=s.s3_bucket, **kw)
     s3.put_bucket_versioning(Bucket=s.s3_bucket, VersioningConfiguration={"Status": "Enabled"})
     # MinIO and S3 buckets are private by default; nothing here grants public access
     have = {o["Key"] for page in s3.get_paginator("list_objects_v2").paginate(Bucket=s.s3_bucket)
