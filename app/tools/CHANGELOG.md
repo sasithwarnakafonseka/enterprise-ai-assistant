@@ -1,5 +1,9 @@
 # tools changelog
 
+## 1.2.2 (2026-12-12)
+
+- fix(tools): re-index after approval no longer times out on Pinecone; live progress in the chat
+
 ## 1.2.1 (2026-12-12)
 
 - feat(eval): golden evaluation set with quality and safety gates, and fixes it found
