@@ -1,5 +1,9 @@
 # security changelog
 
+## 1.5.3 (2026-12-12)
+
+- fix(security): every SQL statement is fixed text; CI security scan passes again
+
 ## 1.5.2 (2026-12-12)
 
 - feat(tools): 'what documents do I have' and 'are our systems live' answered
