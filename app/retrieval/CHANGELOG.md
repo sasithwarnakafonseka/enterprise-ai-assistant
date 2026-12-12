@@ -1,5 +1,9 @@
 # retrieval changelog
 
+## 1.4.0 (2026-12-12)
+
+- perf(retrieval): faster Pinecone search - warm-up, smaller candidate pool, query cache, stage timings
+
 ## 1.3.2 (2026-12-12)
 
 - fix(retrieval): with Pinecone's reranker, drop unrelated sections instead of padding answers
