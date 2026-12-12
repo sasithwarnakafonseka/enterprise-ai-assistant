@@ -1,5 +1,9 @@
 # agents changelog
 
+## 1.3.2 (2026-12-12)
+
+- fix(tools): re-index after approval no longer times out on Pinecone; live progress in the chat
+
 ## 1.3.1 (2026-12-12)
 
 - fix(agents): 'how many' fact questions no longer trigger incident statistics; make run loads Pinecone
