@@ -1,5 +1,9 @@
 # api changelog
 
+## 1.5.0 (2026-12-12)
+
+- feat(memory): per-user chat history; old personal data scrubbed; evaluation isolated from real data
+
 ## 1.4.0 (2026-12-12)
 
 - feat(security): stay signed in across page refresh; server enforces temporary-password change
