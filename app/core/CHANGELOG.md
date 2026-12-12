@@ -1,5 +1,9 @@
 # core changelog
 
+## 1.3.1 (2026-12-12)
+
+- fix(dev): own Redis on port 6380 so a Homebrew Redis on 6379 can no longer break login
+
 ## 1.3.0 (2026-12-12)
 
 - feat(ingestion): S3 / MinIO document source with local dev account
