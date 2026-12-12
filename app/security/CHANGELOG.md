@@ -1,5 +1,9 @@
 # security changelog
 
+## 1.4.1 (2026-12-12)
+
+- feat(tools): our bank's public product data from the AnybanQ MCP, scoped to our bank only
+
 ## 1.4.0 (2026-12-12)
 
 - feat(security): per-account knowledge access (clearance, departments, document types)
