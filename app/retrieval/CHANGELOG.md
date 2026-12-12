@@ -1,5 +1,9 @@
 # retrieval changelog
 
+## 1.4.2 (2026-12-12)
+
+- fix(retrieval): offline reranker keeps only sections close to the best match (no padded answers)
+
 ## 1.4.1 (2026-12-12)
 
 - fix(tools): re-index after approval no longer times out on Pinecone; live progress in the chat
