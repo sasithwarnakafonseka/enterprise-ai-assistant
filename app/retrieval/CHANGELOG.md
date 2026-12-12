@@ -1,5 +1,9 @@
 # retrieval changelog
 
+## 1.4.1 (2026-12-12)
+
+- fix(tools): re-index after approval no longer times out on Pinecone; live progress in the chat
+
 ## 1.4.0 (2026-12-12)
 
 - perf(retrieval): faster Pinecone search - warm-up, smaller candidate pool, query cache, stage timings
