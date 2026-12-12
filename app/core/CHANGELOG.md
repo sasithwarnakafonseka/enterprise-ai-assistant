@@ -1,5 +1,9 @@
 # core changelog
 
+## 1.5.0 (2026-12-12)
+
+- feat(tools): our bank's public product data from the AnybanQ MCP, scoped to our bank only
+
 ## 1.4.0 (2026-12-12)
 
 - feat(ingestion): DOCUMENT_SOURCE switch (local | folder | smb | s3), local by default
