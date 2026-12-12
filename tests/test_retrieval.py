@@ -64,3 +64,21 @@ def test_question_sentence_outranks_personal_context():
 
     q = "My card is [REDACTED:card_number] and my email is [REDACTED:email]. What is the minimum password length?"
     assert asyncio.run(get_retriever().search(q, "viewer")).hits[0].metadata["doc_id"] == "POL-001"
+
+
+def test_cross_encoder_drops_unrelated_sections(monkeypatch):
+    """With Pinecone's calibrated reranker, sections scoring below the floor are removed, not padded in."""
+    import asyncio
+
+    from app.retrieval.hybrid import get_retriever
+
+    r = get_retriever()
+
+    async def fake_rerank(query, hits, top_n):
+        for i, h in enumerate(hits):
+            h.rerank_score = 0.99 if i == 0 else 0.001
+        return hits[:top_n], "pinecone/bge-reranker-v2-m3"
+
+    monkeypatch.setattr(r.reranker, "rerank", fake_rerank)
+    hits = asyncio.run(r.search("What is the minimum password length?", "viewer")).hits
+    assert len(hits) == 1 and hits[0].rerank_score == 0.99

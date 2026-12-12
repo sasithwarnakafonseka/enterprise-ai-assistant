@@ -131,6 +131,13 @@ class HybridRetriever:
         if rerank and floor > 0 and hits and best < floor:  # nothing relevant: say so instead of guessing
             emit("retrieval", f"No sufficiently relevant documents (best {best:.2f} < {floor:.2f})", best=best)
             hits = []
+        elif rerank and floor > 0 and reranker.startswith("pinecone/"):
+            # the cross-encoder's scores are calibrated (relevant ~0.9, unrelated ~0.001): drop every unrelated
+            # section instead of padding the answer with it. The lexical fallback is not calibrated, so it keeps all.
+            kept = [h for h in hits if (h.rerank_score or 0.0) >= floor]
+            if len(kept) < len(hits):
+                emit("retrieval", f"Dropped {len(hits) - len(kept)} unrelated sections (relevance < {floor:.2f})")
+            hits = kept
 
         hits = [h for h in hits if scope.allows(h.metadata)]  # defence in depth after the store's own filter
         for h in hits:  # retrieved-content validation
