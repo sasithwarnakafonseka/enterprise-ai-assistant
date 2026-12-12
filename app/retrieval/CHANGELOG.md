@@ -1,5 +1,9 @@
 # retrieval changelog
 
+## 1.3.2 (2026-12-12)
+
+- fix(retrieval): with Pinecone's reranker, drop unrelated sections instead of padding answers
+
 ## 1.3.1 (2026-12-12)
 
 - maintenance release
