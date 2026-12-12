@@ -53,10 +53,15 @@ def remember_session(token: str) -> None:
     _write_cookie(token, COOKIE_MAX_AGE)
 
 
-def forget_session() -> None:
-    _write_cookie("", 0)
-    _write_cookie("", 0, CHAT_COOKIE)
+def forget_session(message: str = "") -> None:
+    """Sign out in this tab. The cookies are cleared on the next run (which also draws the login form), and the
+    cookie values Streamlit captured when the tab opened are never used again in this tab."""
     ss.token, ss.user = None, None
+    ss.no_cookie_restore = True
+    ss.clear_cookies_pending = True
+    ss.chat, ss.activity, ss.pending = [], [], None
+    if message:
+        ss.flash = message
 
 
 def open_conversation(session_id: str) -> None:
@@ -69,7 +74,11 @@ def open_conversation(session_id: str) -> None:
     ss.chat_cookie_pending = session_id
 
 
-if not ss.token and (saved := st.context.cookies.get(COOKIE)):
+ss.setdefault("no_cookie_restore", False)
+if ss.pop("clear_cookies_pending", False):
+    _write_cookie("", 0)
+    _write_cookie("", 0, CHAT_COOKIE)
+if not ss.token and not ss.no_cookie_restore and (saved := st.context.cookies.get(COOKIE)):
     ss.token = saved  # validated against the server just below; an invalid id is discarded
 
 
@@ -82,6 +91,8 @@ def api(method: str, path: str, **kw):
 with st.sidebar:
     st.title("🏦 Knowledge Assistant")
     if not ss.token:
+        if msg := ss.pop("flash", None):
+            st.info(msg)
         st.caption("Demo users: viewer / viewer123 · analyst / analyst123 · admin / admin123")
         with st.form("login"):
             u = st.text_input("Username")
@@ -90,16 +101,15 @@ with st.sidebar:
                 r = api("POST", "/auth/login", json={"username": u, "password": p})
                 if r.status_code == 200:
                     ss.token, ss.user = r.json()["access_token"], r.json()["user"]
-                    ss.just_signed_in = True
+                    ss.just_signed_in, ss.no_cookie_restore = True, False
                     st.rerun()
                 st.error(r.json().get("message", "Login failed"))
         st.stop()
 
     r_me = api("GET", "/auth/me")
     if r_me.status_code != 200:  # session expired, revoked, or account disabled
-        forget_session()
-        st.warning("Your session has ended. Please sign in again.")
-        st.stop()
+        forget_session("Your session has ended. Please sign in again.")
+        st.rerun()
     me = r_me.json()
     if ss.pop("just_signed_in", False):
         remember_session(ss.token)
@@ -127,9 +137,8 @@ with st.sidebar:
         st.rerun()
     if c2.button("Sign out"):
         api("POST", "/auth/logout")
-        forget_session()
-        ss.chat, ss.activity = [], []
-        st.stop()
+        forget_session("You have signed out.")
+        st.rerun()
 
     st.subheader("💬 Conversations")
     convs = api("GET", "/chat/sessions").json().get("conversations", [])
@@ -187,8 +196,7 @@ if (ss.user or {}).get("must_change_password"):
             else:
                 r = api("POST", "/auth/change-password", json={"current_password": cur, "new_password": new})
                 if r.status_code == 200:
-                    forget_session()  # all sessions end; sign in with the new password
-                    st.success("Password changed. Please sign in again.")
+                    forget_session("Password changed. Please sign in with the new password.")  # all sessions end
                     st.rerun()
                 st.error(r.json().get("message", "Could not change the password"))
     st.stop()
