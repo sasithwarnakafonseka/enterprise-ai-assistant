@@ -47,7 +47,9 @@ fi
 #   MinIO if it is already installed (persistent, has a web console), otherwise the
 #   pure-Python S3 server installed with the project (no Homebrew, no download, re-seeded each run).
 MINIO_PID=""; S3_KIND=""
-if [[ -z "${S3_BUCKET:-}" ]] && ! grep -qs '^S3_BUCKET=.' .env && { command -v minio >/dev/null || command -v moto_server >/dev/null; }; then
+DOC_SOURCE="${DOCUMENT_SOURCE:-$(sed -n 's/^DOCUMENT_SOURCE=//p' .env 2>/dev/null | tr -d '"' | tail -1)}"
+DOC_SOURCE="${DOC_SOURCE:-local}"
+if [[ "$DOC_SOURCE" == s3 && -z "${S3_BUCKET:-}" ]] && ! grep -qs '^S3_BUCKET=.' .env && { command -v minio >/dev/null || command -v moto_server >/dev/null; }; then
   mkdir -p data/minio
   CRED=data/minio/.credentials
   if [[ ! -f "$CRED" ]]; then   # one local "account", created once and reused (MinIO needs the same root keys)
@@ -66,20 +68,19 @@ if [[ -z "${S3_BUCKET:-}" ]] && ! grep -qs '^S3_BUCKET=.' .env && { command -v m
     S3_KIND=python
   fi
   MINIO_PID=$!
-  export INCLUDE_SAMPLE_DOCUMENTS=false   # the samples now come from S3, so do not index them twice
   export S3_BUCKET=bank-knowledge S3_ENDPOINT_URL=http://127.0.0.1:9000 \
          S3_ACCESS_KEY_ID="$MINIO_ROOT_USER" S3_SECRET_ACCESS_KEY="$MINIO_ROOT_PASSWORD"
   for i in $(seq 1 30); do curl -s -o /dev/null http://127.0.0.1:9000/ && break; sleep 0.5; done
   if python scripts/s3_local.py seed; then :; else
     echo "  local S3 did not start (see logs/) - using the built-in sample documents"
     kill $MINIO_PID 2>/dev/null || true; MINIO_PID=""; S3_KIND=""
-    unset S3_BUCKET S3_ENDPOINT_URL S3_ACCESS_KEY_ID S3_SECRET_ACCESS_KEY; export INCLUDE_SAMPLE_DOCUMENTS=true
+    unset S3_BUCKET S3_ENDPOINT_URL S3_ACCESS_KEY_ID S3_SECRET_ACCESS_KEY; DOC_SOURCE=local; export DOCUMENT_SOURCE=local
   fi
 fi
 
 # pull documents from the configured source (S3, SMB or mounted NAS) and re-index what changed
-if [[ -n "${S3_BUCKET:-}${NAS_PATH:-}${NAS_SMB_SERVER:-}" ]] || grep -qsE '^(S3_BUCKET|NAS_PATH|NAS_SMB_SERVER)=.' .env; then
-  python scripts/sync_nas.py --summary
+if [[ "$DOC_SOURCE" != local ]]; then
+  python scripts/sync_nas.py --summary || echo "  document sync failed (see above) - answers use what was synced before"
 fi
 
 export MCP_SERVICE_TOKEN="${MCP_SERVICE_TOKEN:-$(python -c 'import secrets;print(secrets.token_urlsafe(32))')}"
@@ -100,7 +101,11 @@ else echo "  Redis       : not installed - using in-memory stores (brew install 
 if [[ "$S3_KIND" == minio ]]; then echo "  Local S3    : MinIO, http://127.0.0.1:9001 console, bucket $S3_BUCKET (login in data/minio/.credentials)"
 elif [[ "$S3_KIND" == python ]]; then echo "  Local S3    : http://127.0.0.1:9000, bucket $S3_BUCKET (built-in S3 server, documents seeded each run)"
 elif [[ -n "${S3_BUCKET:-}" ]]; then echo "  S3          : bucket $S3_BUCKET (configured)"
-else echo "  Local S3    : off - using the built-in sample documents"; fi
+fi
+case "$DOC_SOURCE" in
+  local)  echo "  Documents   : local folder ${DOCUMENTS_DIR:-data/documents}  (DOCUMENT_SOURCE=local; folder | smb | s3 also available)";;
+  *)      echo "  Documents   : DOCUMENT_SOURCE=$DOC_SOURCE, synced into data/nas_documents";;
+esac
 echo ""
 echo "  Users: viewer/viewer123 · analyst/analyst123 · admin/admin123"
 echo "  Module versions: $(curl -s http://127.0.0.1:8000/health | python -c 'import sys,json;print(json.load(sys.stdin)["modules"])')"

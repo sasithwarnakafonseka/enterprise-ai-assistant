@@ -6,6 +6,17 @@ The assistant indexes documents straight from the bank's NAS (file server). The 
 NAS share ──(read-only)──► parse (md · txt · pdf · docx) ──► classify by folder ──► index (Pinecone + local)
 ```
 
+## Choosing the document source (one switch)
+
+Set `DOCUMENT_SOURCE` in `.env`. Only the active source is indexed, so switching never mixes in old documents.
+
+| `DOCUMENT_SOURCE` | Documents come from | Also set |
+|---|---|---|
+| `local` (default) | the folder `DOCUMENTS_DIR` on this machine (default `data/documents`), read directly | nothing |
+| `folder` | a mounted NAS share or any folder, synced into the cache | `NAS_PATH` |
+| `smb` | NAS over SMB 3 with encryption and signing, synced into the cache | `NAS_SMB_*` |
+| `s3` | an S3 bucket, synced into the cache. In development, `make run` starts a local S3 when `S3_BUCKET` is empty | `S3_*` (optional locally) |
+
 ## Folder convention
 ```
 <access level>/<department>/<any subfolders>/<file>

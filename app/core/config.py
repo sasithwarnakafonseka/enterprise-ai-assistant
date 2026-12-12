@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from functools import lru_cache
+from typing import Literal
 from pathlib import Path
 
 import secrets
@@ -73,6 +74,13 @@ class Settings(BaseSettings):
     documents_dir: Path = ROOT / "data" / "documents"
     nas_cache_dir: Path = ROOT / "data" / "nas_documents"
 
+    # Where the knowledge documents come from - one switch, plug and play:
+    #   local  - files in DOCUMENTS_DIR on this machine (default; nothing else needed)
+    #   folder - a mounted NAS share or any folder (NAS_PATH), synced into the cache
+    #   smb    - NAS over SMB 3 with encryption (NAS_SMB_*), synced into the cache
+    #   s3     - an S3 bucket (S3_*; AWS or a local S3 server), synced into the cache
+    document_source: Literal["local", "folder", "smb", "s3"] = "local"
+
     # NAS document source: a mounted share (NAS_PATH) or direct SMB 3 (NAS_SMB_*)
     nas_path: str = ""
     nas_smb_server: str = ""
@@ -137,10 +145,14 @@ class Settings(BaseSettings):
         return self
 
 
-    include_sample_documents: bool = True  # false when the samples are served from S3/NAS instead
+    include_sample_documents: bool = False  # also index DOCUMENTS_DIR when a remote source is active
 
     def corpus_dirs(self) -> list[Path]:
-        dirs = ([self.documents_dir] if self.include_sample_documents else []) + [self.nas_cache_dir]
+        """Folders indexed at start-up. Only the ACTIVE source, so switching never mixes in stale documents."""
+        if self.document_source == "local":
+            dirs = [self.documents_dir]
+        else:
+            dirs = ([self.documents_dir] if self.include_sample_documents else []) + [self.nas_cache_dir]
         return [d for d in dirs if d.exists()]
 
     def bucket(self, role: str) -> tuple[float, float]:

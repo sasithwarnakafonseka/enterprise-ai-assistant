@@ -183,16 +183,22 @@ class S3Source:
 
 
 def build_source() -> DocumentSource | None:
-    """Configured document source: S3 (S3_BUCKET), SMB (NAS_SMB_SERVER) or a mounted folder (NAS_PATH)."""
+    """The source chosen by DOCUMENT_SOURCE. None for `local` (DOCUMENTS_DIR is indexed directly, no sync)."""
     from app.core.config import get_settings
 
     s = get_settings()
-    if s.s3_bucket:
+    kind = s.document_source
+    if kind == "local":
+        return None
+    missing = {"s3": not s.s3_bucket, "smb": not (s.nas_smb_server and s.nas_smb_share),
+               "folder": not s.nas_path}[kind]
+    if missing:
+        need = {"s3": "S3_BUCKET", "smb": "NAS_SMB_SERVER and NAS_SMB_SHARE", "folder": "NAS_PATH"}[kind]
+        raise ValueError(f"DOCUMENT_SOURCE={kind} needs {need} (see .env.example)")
+    if kind == "s3":
         return S3Source(s.s3_bucket, s.s3_prefix, s.s3_endpoint_url, s.s3_region, s.s3_access_key_id,
                         s.s3_secret_access_key, name=f"s3:{s.s3_bucket}")
-    if s.nas_smb_server:
+    if kind == "smb":
         return SMBSource(s.nas_smb_server, s.nas_smb_share, s.nas_smb_username, s.nas_smb_password,
                          s.nas_smb_base_path, s.nas_smb_port)
-    if s.nas_path:
-        return LocalFolderSource(s.nas_path, name="nas-mount")
-    return None
+    return LocalFolderSource(s.nas_path, name="nas-mount")
