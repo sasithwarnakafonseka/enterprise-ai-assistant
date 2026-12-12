@@ -1,5 +1,9 @@
 # api changelog
 
+## 1.4.0 (2026-12-12)
+
+- feat(security): stay signed in across page refresh; server enforces temporary-password change
+
 ## 1.3.0 (2026-12-12)
 
 - feat(security): per-account knowledge access (clearance, departments, document types)
