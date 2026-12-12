@@ -1,5 +1,9 @@
 # core changelog
 
+## 1.4.0 (2026-12-12)
+
+- feat(ingestion): DOCUMENT_SOURCE switch (local | folder | smb | s3), local by default
+
 ## 1.3.1 (2026-12-12)
 
 - fix(dev): own Redis on port 6380 so a Homebrew Redis on 6379 can no longer break login
