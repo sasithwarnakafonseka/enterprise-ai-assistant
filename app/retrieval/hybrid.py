@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+import time
 from dataclasses import dataclass, field
 from functools import lru_cache
 
@@ -73,6 +74,17 @@ class HybridRetriever:
         scope = scope_for(subject)
         return [d for d in self._catalog if scope.allows(d)]
 
+    async def warm_up(self) -> None:
+        """Open the connections to the vector database once at start-up, so the first user does not pay for it."""
+        if self.remote is None:
+            return
+        t0 = time.perf_counter()
+        try:
+            await self.search("warm up", "viewer", top_k=1)
+            log.info("retrieval.warm_up", ms=int((time.perf_counter() - t0) * 1000))
+        except Exception as exc:  # never block start-up; the first real search will retry
+            log.warning("retrieval.warm_up_failed", error=type(exc).__name__)
+
     @traceable(run_type="retriever", name="hybrid_search")
     async def search(self, query: str, subject, *, filters: dict | None = None, top_k: int | None = None,
                      rerank: bool = True) -> RetrievalResult:
@@ -92,7 +104,12 @@ class HybridRetriever:
         if scope_filter:
             filters = {"$and": [filters, scope_filter]} if filters else scope_filter
         sparse = self.bm25.encode_query(query)
-        candidates = max(top_k * 3, 30) if rerank else top_k  # wide pool: the reranker fixes precision
+        # candidate pool: the offline lexical reranker needs a wide pool; Pinecone's cross-encoder is precise, so a
+        # small pool is enough and every result costs a round trip of up to 3.5 KB from the vector database
+        remote = self.remote is not None and not chaos.is_active("vector_db")
+        candidates = (max(top_k * 2, s.pinecone_candidates) if remote else max(top_k * 3, 30)) if rerank else top_k
+        timings: dict[str, int] = {}
+        t0 = time.perf_counter()
         emit("retrieval", "Hybrid search started", query=query, namespaces=namespaces, filters=filters or {},
              scope=scope.as_dict(),
              alpha=s.hybrid_alpha)
@@ -104,9 +121,12 @@ class HybridRetriever:
                 if self.remote is None:  # lets the outage drill run without a Pinecone key
                     raise VectorStoreError("simulated Pinecone outage (chaos mode)")
                 dense = await self.embedder.embed_query(query)
+                timings["embed_ms"] = int((time.perf_counter() - t0) * 1000)
+                t1 = time.perf_counter()
                 results = await asyncio.gather(*[
                     self.remote.query(dense, sparse, namespace=ns, top_k=candidates, flt=filters,
                                       alpha=s.hybrid_alpha) for ns in namespaces])
+                timings["search_ms"] = int((time.perf_counter() - t1) * 1000)
                 hits = [h for r in results for h in r]
                 backend = "pinecone"
             except VectorStoreError as exc:
@@ -124,8 +144,11 @@ class HybridRetriever:
         hits.sort(key=lambda h: h.score, reverse=True)
         reranker = "disabled"
         if rerank:
+            t2 = time.perf_counter()
             hits, reranker = await self.reranker.rerank(query, hits[:candidates], top_k)
+            timings["rerank_ms"] = int((time.perf_counter() - t2) * 1000)
         hits = hits[:top_k]
+        timings["total_ms"] = int((time.perf_counter() - t0) * 1000)
         floor = s.min_relevance_pinecone if backend == "pinecone" else s.min_relevance_local
         best = max((h.rerank_score or 0.0 for h in hits), default=0.0)
         if rerank and floor > 0 and hits and best < floor:  # nothing relevant: say so instead of guessing
@@ -146,7 +169,8 @@ class HybridRetriever:
                 h.flags = flags
                 emit("security", f"Neutralised instruction-like content in {h.id}", chunk=h.id, flags=flags)
 
-        emit("retrieval", f"Retrieved {len(hits)} chunks via {backend} (+{reranker} rerank)",
+        emit("retrieval", f"Retrieved {len(hits)} chunks via {backend} (+{reranker} rerank) in "
+             f"{timings['total_ms']} ms", timings=timings,
              backend=backend, degraded=degraded, results=[
                  {"id": h.id, "score": round(h.score, 3), "dense": _r(h.dense_score), "sparse": _r(h.sparse_score),
                   "rerank": h.rerank_score, "access": h.metadata.get("access_level")} for h in hits])

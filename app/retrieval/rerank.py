@@ -52,7 +52,7 @@ class Reranker:
             try:
                 res = await asyncio.wait_for(asyncio.to_thread(
                     self.pc.inference.rerank, model="bge-reranker-v2-m3", query=query,
-                    documents=[{"id": h.id, "text": h.text[:2000]} for h in hits],
+                    documents=[{"id": h.id, "text": h.text[:1200]} for h in hits],
                     top_n=min(top_n, len(hits)), return_documents=False), timeout=8)
                 ordered = []
                 for row in res.data:

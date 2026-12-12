@@ -32,7 +32,7 @@ async def lifespan(app: FastAPI):
 
     if problems := check_compatibility():  # refuse to run an incompatible set of module versions
         raise RuntimeError("incompatible module versions: " + "; ".join(problems))
-    get_retriever()  # warm the index (self-builds the local index if missing)
+    await get_retriever().warm_up()  # load the index and open vector-database connections before the first user
     log.info("startup", llm=s.llm_provider, vector=s.vector_backend, environment=s.environment,
              checkpointer=s.checkpointer)
     if s.checkpointer == "sqlite":  # durable agent state: sessions and pending approvals survive restarts

@@ -57,6 +57,7 @@ class PineconeEmbedder:
         from pinecone import Pinecone
 
         self.pc = Pinecone(api_key=api_key)
+        self._cache: dict[str, list[float]] = {}
 
     def _embed(self, texts: list[str], input_type: str) -> list[list[float]]:
         out: list[list[float]] = []
@@ -70,7 +71,14 @@ class PineconeEmbedder:
         return await asyncio.to_thread(self._embed, texts, "passage")
 
     async def embed_query(self, text: str) -> list[float]:
-        return (await asyncio.to_thread(self._embed, [text], "query"))[0]
+        key = text.strip().lower()
+        if (hit := self._cache.get(key)) is not None:  # repeated questions skip a round trip
+            return hit
+        vec = (await asyncio.to_thread(self._embed, [text], "query"))[0]
+        if len(self._cache) >= 512:
+            self._cache.pop(next(iter(self._cache)))
+        self._cache[key] = vec
+        return vec
 
 
 class OpenAIEmbedder:
