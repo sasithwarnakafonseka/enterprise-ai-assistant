@@ -1,0 +1,17 @@
+flowchart TD
+  C[Document catalogue<br/><small>metadata only, filtered to the caller's access</small>] --> S[Statistics over the catalogue]
+  S --> P[Model writes a search plan<br/><small>as Python</small>]
+  P --> X[Sandbox runs the plan]
+  X --> SEL[Selected documents<br/><small>and the sections to focus on</small>]
+  SEL --> R[Targeted retrieval per batch<br/><small>in parallel</small>]
+  R --> A{Batch fits the<br/>context budget?}
+  A -- no --> SPLIT[Split into two sub-agent calls<br/><small>recursive, at most 2 levels</small>]
+  SPLIT --> A
+  A -- yes --> F[Fast model extracts findings<br/><small>document ids validated</small>]
+  F --> AG[Aggregate<br/><small>exact counts in code · synthesis with citations</small>]
+  classDef step fill:#e7f0fd,stroke:#2563eb,color:#0b2545
+  classDef safe fill:#fde8e8,stroke:#c0392b,color:#7b1d1d
+  classDef dec fill:#fff7e0,stroke:#b7791f,color:#5a3e0a
+  class C,S,P,SEL,R,F,AG step
+  class X,SPLIT safe
+  class A dec

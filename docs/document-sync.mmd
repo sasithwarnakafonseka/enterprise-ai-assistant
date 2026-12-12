@@ -1,0 +1,10 @@
+flowchart LR
+  SRC[(Document source<br/><small>NAS · S3 · local folder<br/>read-only</small>)] --> PARSE[Parse<br/><small>markdown · text · PDF · Word</small>]
+  PARSE --> CLS[Classify by folder<br/><small>access level / department<br/>unknown = restricted</small>]
+  CLS --> IDX[(Index<br/><small>Pinecone + local</small>)]
+  classDef s fill:#ecfdf3,stroke:#15803d,color:#14532d
+  classDef p fill:#e7f0fd,stroke:#2563eb,color:#0b2545
+  classDef c fill:#fde8e8,stroke:#c0392b,color:#7b1d1d
+  class SRC,IDX s
+  class PARSE p
+  class CLS c

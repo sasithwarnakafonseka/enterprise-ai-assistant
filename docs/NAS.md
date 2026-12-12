@@ -2,9 +2,7 @@
 
 The assistant indexes documents straight from the bank's NAS (file server). The share's folder structure **is** the access policy.
 
-```
-NAS share ──(read-only)──► parse (md · txt · pdf · docx) ──► classify by folder ──► index (Pinecone + local)
-```
+![Document sync: read-only source, parse, classify by folder, index](document-sync.png)
 
 ## Choosing the document source (one switch)
 

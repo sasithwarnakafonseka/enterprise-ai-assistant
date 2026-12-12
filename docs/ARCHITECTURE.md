@@ -18,30 +18,14 @@
 | Pinecone, LangSmith, LLM API | managed services | n/a | egress from `api` only |
 
 ## Agent graph (LangGraph)
-```
-input_guard ─(blocked)─► refuse ─────────────────────────────┐
-     └► load_memory ► supervisor ─► dispatch ─┐                │
-              ┌───────────────────────────────┘                │
-   retrieval_agent / research_agent / tools_agent ─► dispatch  │
-              │                 └─(privileged)─► human_approval │
-              ▼                                                 │
-        response_agent ► validator ─(retry once)─► response    │
-                              └──────► memory_update ◄─────────┘ ► END
-```
+![Agent graph: every question passes the input guard, the supervisor plans, specialists run, and the validator checks the answer](agent-graph.png)
 * **Supervisor**: intent classification (7 intents), task decomposition, metadata filter extraction, and an ordered plan of specialists. `dispatch` is a conditional edge that runs the next unfinished planned agent, so plans like `retrieval → tools` are executed deterministically.
 * **State management**: one typed `AgentState`. Only `messages` has a reducer. Per-turn fields are reset by the input guard so nothing leaks between turns, and session state is persisted by the checkpointer (`thread_id = user:session`).
 * **Failure handling ("butterfly effect")**: the `@node` wrapper catches any agent exception, records it in `state.errors`, marks the agent completed and lets the graph continue. Downstream agents see exactly which step failed, the response states what is partial, and the validator still runs. Dependency-level fallbacks: Pinecone → local index; primary LLM → fallback LLM → deterministic heuristic; MCP → circuit breaker + partial answer; tools → timeout status. Admins can trigger each failure from the UI (chaos switches) to demonstrate this.
 * **Human-in-the-loop**: privileged tools return `needs_approval`, and the graph `interrupt()`s. The API streams `approval_required`, and only an admin can resume with `Command(resume=…)`. Both the decision and its outcome are audited.
 
 ## Recursive Language Model (research agent)
-```
-catalog (metadata only, role-filtered) ─► stats ─► LLM writes Python plan
-   ─► sandbox executes plan over catalog ─► selected doc ids + focus sections
-   ─► targeted retrieval per batch (filter doc_id ∈ batch AND section ∈ focus), concurrent
-   ─► analyse(batch, depth): if over the context budget, split → 2 sub-agent calls (recursive, depth ≤ 2)
-                             else the fast model extracts findings (doc ids validated)
-   ─► aggregate: exact counts in code + LLM synthesis with citations
-```
+![Research agent: plan over the catalogue, targeted retrieval in batches, recursive split, aggregation](research-agent.png)
 The model never sees whole documents or the whole corpus, only the catalog, then selected sections, then batch-sized slices. The activity panel shows the generated plan code, each recursion split and each sub-agent batch.
 
 ## Retrieval
@@ -107,8 +91,8 @@ The services are already split (assistant API, enterprise-systems server, web ap
 * **Cost control:** the answer cache, small-model routing, per-role rate limits, and usage reports per department.
 
 ## Feature roadmap
-| Phase | Timeline | Features |
-|---|---|---|
-| **1. Production readiness** | 0–3 months | Single sign-on; job queue and workers; Postgres for state; answer cache; the evaluation set extended with real user questions and run against the production model; user feedback feeding the evaluation set; model-based injection classifier |
-| **2. More knowledge, more users** | 3–6 months | More sources (document management, wiki, ticketing); users upload documents with an approval and classification workflow; Sinhala and Tamil questions and answers (the embedding model is already multilingual); an admin analytics dashboard (usage, refusals, cost, top unanswered questions) |
-| **3. From answers to actions** | 6–12 months | Agents that act with human approval (open a ticket, draft an incident report, prepare a change request); department-specific assistants on the same platform; the on-premises model as the default for confidential data; a reranker tuned on the bank's own documents; continuous red-team testing |
+| Phase | Features |
+|---|---|
+| **1. Production readiness** | Single sign-on; job queue and workers; Postgres for state; answer cache; the evaluation set extended with real user questions and run against the production model; user feedback feeding the evaluation set; model-based injection classifier |
+| **2. More knowledge, more users** | More sources (document management, wiki, ticketing); users upload documents with an approval and classification workflow; Sinhala and Tamil questions and answers (the embedding model is already multilingual); an admin analytics dashboard (usage, refusals, cost, top unanswered questions) |
+| **3. From answers to actions** | Agents that act with human approval (open a ticket, draft an incident report, prepare a change request); department-specific assistants on the same platform; the on-premises model as the default for confidential data; a reranker tuned on the bank's own documents; continuous red-team testing |

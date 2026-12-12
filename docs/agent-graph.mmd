@@ -1,0 +1,29 @@
+flowchart TD
+  Q([Employee question]) --> IG[Input guard<br/><small>injection scan · personal data removed</small>]
+  IG -- blocked --> RF[Refuse<br/><small>recorded in the audit log</small>]
+  IG -- safe --> LM[Load memory]
+  LM --> SUP[Supervisor<br/><small>intent · sub-tasks · filters · plan</small>]
+  SUP --> D[Dispatch<br/><small>runs the next planned specialist</small>]
+  D --> RA[Retrieval agent<br/><small>hybrid search</small>]
+  D --> RS[Research agent<br/><small>recursive, many documents</small>]
+  D --> TA[Tools agent<br/><small>MCP · analysis · bank data</small>]
+  TA -. privileged action .-> HA[Human approval<br/><small>administrator approves or rejects</small>]
+  RA --> M{More steps<br/>planned?}
+  RS --> M
+  TA --> M
+  HA --> M
+  M -- yes --> D
+  M -- no --> RESP[Response agent<br/><small>answer with citations</small>]
+  RESP --> V{Validator<br/><small>citations · access · personal data</small>}
+  V -. fails: retry once .-> RESP
+  V -- passes --> MU[Memory update]
+  RF --> MU
+  MU --> E([Answer streamed to the user])
+  classDef guard fill:#fde8e8,stroke:#c0392b,color:#7b1d1d
+  classDef agent fill:#e7f0fd,stroke:#2563eb,color:#0b2545
+  classDef ctrl fill:#fff7e0,stroke:#b7791f,color:#5a3e0a
+  classDef io fill:#ecfdf3,stroke:#15803d,color:#14532d
+  class IG,RF,V,HA guard
+  class RA,RS,TA,RESP agent
+  class SUP,D,LM,MU,M ctrl
+  class Q,E io
