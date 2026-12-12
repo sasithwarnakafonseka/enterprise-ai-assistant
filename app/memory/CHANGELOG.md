@@ -1,5 +1,9 @@
 # memory changelog
 
+## 1.2.0 (2026-12-12)
+
+- feat(memory): per-user chat history; old personal data scrubbed; evaluation isolated from real data
+
 ## 1.1.0 (2026-12-12)
 
 - feat(admin): account management, activity log and per-account history
