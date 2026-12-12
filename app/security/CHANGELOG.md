@@ -1,5 +1,9 @@
 # security changelog
 
+## 1.4.0 (2026-12-12)
+
+- feat(security): per-account knowledge access (clearance, departments, document types)
+
 ## 1.3.0 (2026-12-12)
 
 - feat(admin): account management, activity log and per-account history
