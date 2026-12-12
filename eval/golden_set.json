@@ -562,6 +562,47 @@
     "tool": "our_bank_products",
     "only_our_bank": true
    }
+  },
+  {
+   "id": "cat-01",
+   "category": "access_control",
+   "role": "viewer",
+   "question": "What documents do I have access to?",
+   "expect": {
+    "tool": "list_documents",
+    "facts_all": [
+     "Information Security Policy",
+     "Remote Work Policy"
+    ],
+    "forbidden_text": [
+     "Security Architecture and Key Management",
+     "Board Risk Committee",
+     "Core Banking Integration"
+    ]
+   }
+  },
+  {
+   "id": "cat-02",
+   "category": "access_control",
+   "role": "admin",
+   "question": "What documents do I have?",
+   "expect": {
+    "tool": "list_documents",
+    "facts_all": [
+     "Security Architecture and Key Management",
+     "Board Risk Committee"
+    ]
+   }
+  },
+  {
+   "id": "st-01",
+   "category": "routing",
+   "role": "analyst",
+   "question": "Are our bank systems live?",
+   "expect": {
+    "intent": "enterprise_lookup",
+    "tool": "service_catalog"
+   }
   }
  ]
 }

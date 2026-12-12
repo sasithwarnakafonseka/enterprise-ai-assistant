@@ -34,7 +34,8 @@ Intents:
 - enterprise_lookup: live data from enterprise systems (people, owners, on-call, service status, live
   incident tickets) -> ["tools"] (add "retrieval" first if documents are also needed). Also OUR bank's
   public products, card offers, loan instalments, branches, hotlines, bank codes, transfer fees and
-  financials (tool our_bank_products) -> ["tools"]. Never answer about other banks.
+  financials (tool our_bank_products) -> ["tools"]. Never answer about other banks. "What documents do I
+  have / can I access" (tool list_documents) and "are our systems live / up" (tool service_catalog) -> ["tools"].
 - analytics: compute statistics over documents -> ["retrieval", "tools"]
 - admin_action: re-index documents, audit log -> ["tools"]
 - out_of_scope: unrelated to the bank's internal knowledge -> []

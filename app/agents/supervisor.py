@@ -40,6 +40,22 @@ DOC_TYPE_WORDS = {
 }
 
 
+CATALOG_PHRASES = ("what document", "which document", "list document", "list the document", "documents i have",
+                   "documents do i have", "documents can i", "what can i access", "what do i have access",
+                   "my documents", "available documents", "what documents")
+STATUS_PHRASES = ("system live", "systems live", "systems are live", "system status", "systems up", "systems down",
+                  "service status", "services up", "services down", "status of", "is anything down", "any outage now",
+                  "operational", "health of")
+
+
+def is_catalog_question(q: str) -> bool:
+    return any(k in q.lower() for k in CATALOG_PHRASES)
+
+
+def is_status_question(q: str) -> bool:
+    return any(k in q.lower() for k in STATUS_PHRASES)
+
+
 STAT_SUBJECTS = ("incident", "outage", "transaction", "sev1", "sev2", "sev3", "severity", "failure", "ticket",
                  "root cause", "mttr", "downtime")
 
@@ -59,6 +75,9 @@ def heuristic_route(question: str) -> RouteDecision:
     if any(k in q for k in ("reindex", "re-index", "rebuild the index", "audit log", "audit trail", "sync the nas",
                             "nas sync", "sync nas", "network share", "file server")):
         return RouteDecision(intent="admin_action", agents=["tools"], rationale="administrative operation")
+    if is_catalog_question(question):
+        return RouteDecision(intent="enterprise_lookup", agents=["tools"],
+                             rationale="list the documents this user may access")
     from app.tools.bank_data import detect_topic
 
     if detect_topic(question) and get_settings().bank_data_enabled:
@@ -70,7 +89,7 @@ def heuristic_route(question: str) -> RouteDecision:
     # require" is a fact question for document search, not an analysis job
     numeric = any(k in q for k in ("how many", "count", "statistic", "average", "breakdown", "analy", "total")) and \
         any(k in q for k in STAT_SUBJECTS)
-    live = any(k in q for k in ("who ", "owner", "on-call", "on call", "contact", "service status", "status of",
+    live = is_status_question(q) or any(k in q for k in ("who ", "owner", "on-call", "on call", "contact", "service status", "status of",
                                 "open incident", "live", "currently", "employee directory", "directory", "slo"))
     if research:
         agents = ["research"] + (["tools"] if numeric else [])

@@ -105,6 +105,23 @@ async def incident_records(args: IncidentArgs, *, user: dict, context: dict):
 
 
 # ---------------------------------------------------------------- admin tools
+class ListDocumentsArgs(StrictArgs):
+    document_type: DOC_TYPES | None = None
+
+
+@tool("list_documents", "List the documents the CURRENT USER may access (titles and metadata only, never content "
+      "of documents outside their access).", ListDocumentsArgs)
+async def list_documents(args: ListDocumentsArgs, *, user: dict, context: dict):
+    from app.security.knowledge import scope_for
+
+    docs = [d for d in get_retriever().catalog_for(user)
+            if not args.document_type or d["document_type"] == args.document_type]
+    keep = ("doc_id", "title", "document_type", "department", "access_level", "created_date")
+    return {"scope": scope_for(user).as_dict(), "count": len(docs),
+            "documents": sorted(({k: d.get(k) for k in keep} for d in docs),
+                                key=lambda d: (d["document_type"] or "", d["doc_id"]))}
+
+
 class ReindexArgs(StrictArgs):
     reason: str = Field(min_length=3, max_length=200)
 

@@ -135,6 +135,23 @@ def format_tool_result(tool: str, result) -> str:
                     f"{' · ' + str(len(result['failed'])) + ' failed' if result['failed'] else ''}\n"
                     f"- By access level: {_counts(result['by_access_level'])}"
                     + (f"\n- Index now holds {idx['documents']} documents / {idx['chunks']} chunks" if idx else ""))
+        if tool == "list_documents":
+            sc, docs = result["scope"], result["documents"]
+            names = {"policy": "Policies", "runbook": "Runbooks", "incident": "Incident reports",
+                     "architecture": "Architecture", "product_spec": "Product specifications",
+                     "meeting_notes": "Meeting notes", "document": "Other documents"}
+            groups: dict[str, list] = {}
+            for d in docs:
+                groups.setdefault(d["document_type"] or "document", []).append(d)
+            deps = "all departments" if sc["departments"] == "all" else ", ".join(sc["departments"])
+            lines = [f"**You can access {result['count']} documents** (classification up to **{sc['clearance']}**, "
+                     f"{deps}):"]
+            for t, ds in groups.items():
+                lines.append(f"\n**{names.get(t, t)}** ({len(ds)})")
+                lines += [f"- {d['doc_id']} · {d['title']} _({d['access_level']}, {d['department']})_" for d in ds[:15]]
+                if len(ds) > 15:
+                    lines.append(f"- … and {len(ds) - 15} more")
+            return "\n".join(lines)
         if tool == "our_bank_products":
             return format_bank_data(result)
         if tool == "reindex_documents":

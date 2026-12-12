@@ -49,7 +49,11 @@ class ToolPlan(BaseModel):
 
 
 def heuristic_tools(question: str, intent: str) -> ToolPlan:
+    from app.agents.supervisor import is_catalog_question, is_status_question
     from app.tools.bank_data import detect_topic
+
+    if is_catalog_question(question):
+        return ToolPlan(calls=[ToolCall(tool="list_documents", args={}, reason="documents this user may access")])
 
     if found := detect_topic(question):
         topic, kw = found
@@ -74,7 +78,7 @@ def heuristic_tools(question: str, intent: str) -> ToolPlan:
             name = m.group(1)
         calls.append(ToolCall(tool="employee_directory", args={"name": name, "department": dept or ("payments" if not name else "")},
                               reason="people lookup"))
-    if svc or any(k in q for k in ("service status", "status of", "slo", "dependencies")):
+    if svc or is_status_question(question) or any(k in q for k in ("slo", "dependencies")):
         calls.append(ToolCall(tool="service_catalog", args={"service": svc}, reason="service status"))
     if any(k in q for k in ("open incident", "live incident", "current incident", "incident tracker", "ticket")):
         status = "open" if "open" in q else ""
