@@ -61,7 +61,7 @@ def chunk_document(doc: dict) -> list[Chunk]:
         "title": meta.get("title", ""),
         "document_type": meta.get("document_type", "unknown"),
         "department": meta.get("department", "general"),
-        "access_level": meta.get("access_level", "internal"),
+        "access_level": meta.get("access_level", "restricted"),  # unclassified -> admins only (fail closed)
         "created_date": created,
         "created_ts": int(created.replace("-", "")),  # numeric for $gte/$lte filters
         "tags": meta.get("tags", []),

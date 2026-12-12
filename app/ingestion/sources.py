@@ -182,6 +182,29 @@ class S3Source:
         return obj["Body"].read(MAX_FILE_BYTES + 1)
 
 
+class LevelFoldersSource:
+    """Only the access-level sub-folders of a folder (public/, internal/, confidential/, restricted/).
+
+    Used for DOCUMENT_SOURCE=local: files at the top of DOCUMENTS_DIR carry their own front matter and are
+    read directly; files dropped into a level folder (any md, txt, pdf, docx) are parsed and classified
+    by the folder exactly like a NAS share.
+    """
+
+    LEVELS = ("public", "internal", "confidential", "restricted")
+
+    def __init__(self, root: str | Path, name: str = "local-folders"):
+        self.inner = LocalFolderSource(root, name=name)
+        self.name = name
+
+    def list_files(self) -> list[SourceFile]:
+        return [f for f in self.inner.list_files() if "/" in f.rel_path and f.rel_path.split("/")[0] in self.LEVELS]
+
+    def read_bytes(self, rel_path: str) -> bytes:
+        if rel_path.split("/")[0] not in self.LEVELS:
+            raise PermissionError("only access-level folders are read")
+        return self.inner.read_bytes(rel_path)
+
+
 def build_source() -> DocumentSource | None:
     """The source chosen by DOCUMENT_SOURCE. None for `local` (DOCUMENTS_DIR is indexed directly, no sync)."""
     from app.core.config import get_settings

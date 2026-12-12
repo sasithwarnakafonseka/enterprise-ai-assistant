@@ -48,6 +48,12 @@ ingest: setup ## build the index (local + Pinecone when configured)
 sync-nas: setup ## sync documents from the configured NAS and re-index
 	@$(PY) scripts/sync_nas.py
 
+eval: setup ## run the evaluation set through the real agent graph (quality + safety gates)
+	@LLM_PROVIDER=$${LLM_PROVIDER:-fake} $(PY) scripts/evaluate.py $(if $(online),--online,) $(if $(langsmith),--langsmith,)
+
+cloud-check: setup ## prove Pinecone + LangSmith work with your keys (index, hybrid query, rerank, traced evaluation)
+	@$(PY) scripts/verify_cloud.py
+
 check: setup ## module version, compatibility and README checks (same as CI)
 	@$(PY) scripts/module_versions.py compat && $(PY) scripts/module_versions.py readme --check
 

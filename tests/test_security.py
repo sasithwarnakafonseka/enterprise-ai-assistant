@@ -145,3 +145,11 @@ def test_server_side_sessions():
     sessions.store.get(__import__("hashlib").sha256(t4.encode()).hexdigest()).last_seen -= 31 * 60
     with pytest.raises(AuthenticationError):
         verify_token(t4)                                       # idle timeout enforced server-side
+
+
+def test_personal_email_redacted_staff_email_kept():
+    from app.security.redaction import find_sensitive, redact
+
+    out = redact("mail nimal@gmail.com or the owner dilani.w@serendib.example")
+    assert "nimal@gmail.com" not in out and "dilani.w@serendib.example" in out
+    assert "email" not in find_sensitive("owner: dilani.w@serendib.example")

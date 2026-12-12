@@ -185,16 +185,25 @@ _TENURE = re.compile(r"(\d{1,3})\s*(year|yr|month)s?", re.I)
 _TOWN = re.compile(r"\b(?:in|near|at)\s+([A-Za-z][A-Za-z ]{2,30}?)(?:\?|\.|,|$| branch| atm)", re.I)
 
 
+INTERNAL_SIGNALS = ("incident", "outage", "failing", "failed", "failure", "rejected", "root cause", "postmortem",
+                    "policy", "policies", "runbook", "spec", "architecture", "reward", "points", "migration",
+                    "employee", "staff", "on call", "on-call", "sev1", "sev2", "latency", "timeout", "retry",
+                    "certificate", "batch", "settlement", "our system", "review board", "risk committee")
+
+
 def detect_topic(question: str) -> tuple[str, dict] | None:
     """Keyword routing for the offline/heuristic path. None = not a bank product question."""
     q = question.lower()
     kw: dict = {}
-    if any(k in q for k in ("swift", " bic", "bank code", "branch code", "sort code")):
+    if any(k in q for k in INTERNAL_SIGNALS):  # incidents, policies, runbooks, our systems -> internal knowledge
+        return None
+    if any(k in q for k in ("swift code", "swift/bic", " bic", "bank code", "branch code", "sort code")):
         topic = "bank_codes"
     elif any(k in q for k in ("hotline", "customer care", "call centre", "call center", "lost card", "stolen card",
                               "contact number", "whatsapp")):
         topic = "customer_care"
-    elif any(k in q for k in ("cefts", "transfer fee", "transfer charge", "fund transfer fee")):
+    elif any(k in q for k in ("transfer fee", "transfer charge", "fund transfer fee")) or (
+            "cefts" in q and any(k in q for k in ("fee", "charge", "cost"))):
         topic = "transfer_fees"
     elif any(k in q for k in ("offer", "discount", "promotion", "deal ")):
         topic = "offers"

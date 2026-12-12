@@ -8,6 +8,7 @@ title match) keeps behaviour deterministic offline.
 from __future__ import annotations
 
 import asyncio
+import re
 
 from app.core.config import get_settings
 from app.core.logging import get_logger
@@ -18,13 +19,20 @@ log = get_logger(__name__)
 
 
 def lexical_rerank(query: str, hits: list[Hit]) -> list[Hit]:
-    q = set(tokenize(query))
+    # score each sentence of the question and keep the best, so context ("my card is ...") does not dilute it
+    parts = [s for s in re.split(r"(?<=[.?!])\s+", query.strip()) if s.strip()]
+    asked = [s for s in parts if s.rstrip().endswith("?")]
+    sentences = [set(tokenize(s)) for s in (asked or parts)]  # the question itself outranks its context
+    sentences = [s for s in sentences if s] or [set(tokenize(query))]
     for h in hits:
         body = set(tokenize(h.text))
         title = set(tokenize(h.metadata.get("section", "") + " " + h.metadata.get("title", "")))
-        coverage = len(q & body) / max(len(q), 1)
-        title_bonus = 0.15 * len(q & title) / max(len(q), 1)
-        h.rerank_score = round(0.6 * h.score + 0.4 * coverage + title_bonus, 4)
+        best = 0.0
+        for q in sentences:
+            coverage = len(q & body) / max(len(q), 1)
+            title_bonus = 0.15 * len(q & title) / max(len(q), 1)
+            best = max(best, 0.4 * coverage + title_bonus)
+        h.rerank_score = round(0.6 * h.score + best, 4)
     return sorted(hits, key=lambda h: h.rerank_score or 0, reverse=True)
 
 

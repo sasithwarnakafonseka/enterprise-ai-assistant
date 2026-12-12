@@ -9,5 +9,6 @@ data/*.db
 .DS_Store
 logs/
 data/nas_documents/
+data/local_documents/
 .env.production
 data/minio/

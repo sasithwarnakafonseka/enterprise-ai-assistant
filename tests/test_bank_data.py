@@ -66,3 +66,11 @@ def test_routing():
     assert detect_topic("What is the SWIFT code?")[0] == "bank_codes"
     assert detect_topic("Summarise last year's payment outages") is None
     assert heuristic_route("Any dining offers on our cards?").agents == ["tools"]
+
+
+def test_internal_questions_never_go_to_public_bank_data():
+    for q in ("How long did the CEFTS transfers failing after gateway migration incident last?",
+              "When do credit card reward points expire?", "Tell me about the ATM network partial outage",
+              "How many days per week can employees work remotely?"):
+        assert detect_topic(q) is None, q
+    assert detect_topic("What is the CEFTS transfer fee?")[0] == "transfer_fees"

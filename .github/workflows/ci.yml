@@ -18,6 +18,13 @@ jobs:
         run: python scripts/module_versions.py readme --check
       - name: Tests (offline, deterministic)
         run: pytest -q
+      - name: Evaluation (quality and safety gates)
+        run: python scripts/evaluate.py
+        env:
+          LLM_PROVIDER: fake
+          VECTOR_BACKEND: local
+          EMBEDDING_PROVIDER: local
+          LANGSMITH_TRACING: "false"
       - name: Static security analysis
         run: bandit -q -r app -ll -x app/security/sandbox_worker.py
       - name: Dependency vulnerabilities

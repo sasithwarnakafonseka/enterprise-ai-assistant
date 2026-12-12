@@ -21,7 +21,7 @@ def settings(monkeypatch):
 def test_default_is_local_and_ignores_other_configured_sources(settings, tmp_path):
     s = settings(S3_BUCKET="bank-knowledge", NAS_PATH=str(tmp_path))
     assert s.document_source == "local" and build_source() is None
-    assert s.corpus_dirs() == [d for d in [s.documents_dir] if d.exists()]  # never the sync cache
+    assert s.nas_cache_dir not in s.corpus_dirs()  # never the remote-source cache
 
 
 def test_switch_selects_source(settings, tmp_path):
@@ -40,3 +40,21 @@ def test_selected_source_without_settings_fails_clearly(settings):
 def test_unknown_source_rejected():
     with pytest.raises(Exception):
         Settings(document_source="ftp")
+
+
+def test_local_level_folders_are_parsed_and_classified(settings, tmp_path):
+    import asyncio
+
+    from scripts.sync_nas import run
+
+    docs = tmp_path / "docs"
+    (docs / "confidential" / "treasury").mkdir(parents=True)
+    (docs / "confidential" / "treasury" / "fx-policy.txt").write_text("FX limits\n\nDealers may hold 5m USD.")
+    (docs / "loose.txt").write_text("top-level file without front matter is not synced")
+    s = settings(DOCUMENTS_DIR=str(docs), LOCAL_CACHE_DIR=str(tmp_path / "cache"))
+    r = asyncio.run(run(reindex=False))
+    assert r["added"] == 1
+    out = (tmp_path / "cache").glob("*.md")
+    text = next(out).read_text()
+    assert "access_level: confidential" in text and "department: treasury" in text
+    assert s.local_cache_dir in s.corpus_dirs()

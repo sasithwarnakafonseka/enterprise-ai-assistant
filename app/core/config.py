@@ -42,6 +42,10 @@ class Settings(BaseSettings):
     hybrid_alpha: float = Field(0.6, ge=0.0, le=1.0)
     rerank_enabled: bool = True
     top_k: int = 8
+    # below this best rerank score the search returns nothing, so the assistant says it could not find an answer
+    # instead of stitching unrelated sources together (calibrated with `make eval`; 0 disables)
+    min_relevance_local: float = 0.30
+    min_relevance_pinecone: float = 0.0
 
     # Observability
     langsmith_tracing: bool = False
@@ -54,6 +58,7 @@ class Settings(BaseSettings):
     jwt_secret: str = "change-me-in-production"
     jwt_ttl_minutes: int = 480
     brand_name: str = "Serendib Commercial Bank"
+    internal_email_domains: str = "serendib.example"  # staff addresses kept; every other email is redacted
     rate_limit_viewer: str = "10,0.1"
     rate_limit_analyst: str = "20,0.2"
     rate_limit_admin: str = "50,0.5"
@@ -80,6 +85,7 @@ class Settings(BaseSettings):
     # Paths
     documents_dir: Path = ROOT / "data" / "documents"
     nas_cache_dir: Path = ROOT / "data" / "nas_documents"
+    local_cache_dir: Path = ROOT / "data" / "local_documents"  # parsed files from DOCUMENTS_DIR level folders
 
     # Where the knowledge documents come from - one switch, plug and play:
     #   local  - files in DOCUMENTS_DIR on this machine (default; nothing else needed)
@@ -157,7 +163,7 @@ class Settings(BaseSettings):
     def corpus_dirs(self) -> list[Path]:
         """Folders indexed at start-up. Only the ACTIVE source, so switching never mixes in stale documents."""
         if self.document_source == "local":
-            dirs = [self.documents_dir]
+            dirs = [self.documents_dir, self.local_cache_dir]
         else:
             dirs = ([self.documents_dir] if self.include_sample_documents else []) + [self.nas_cache_dir]
         return [d for d in dirs if d.exists()]

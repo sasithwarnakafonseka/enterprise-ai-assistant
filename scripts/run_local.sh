@@ -79,9 +79,8 @@ if [[ "$DOC_SOURCE" == s3 && -z "${S3_BUCKET:-}" ]] && ! grep -qs '^S3_BUCKET=.'
 fi
 
 # pull documents from the configured source (S3, SMB or mounted NAS) and re-index what changed
-if [[ "$DOC_SOURCE" != local ]]; then
-  python scripts/sync_nas.py --summary || echo "  document sync failed (see above) - answers use what was synced before"
-fi
+# local: parse files dropped into data/documents/<public|internal|confidential|restricted>/... ; others: sync the source
+python scripts/sync_nas.py --summary || echo "  document sync failed (see above) - answers use what was synced before"
 
 export MCP_SERVICE_TOKEN="${MCP_SERVICE_TOKEN:-$(python -c 'import secrets;print(secrets.token_urlsafe(32))')}"
 export MCP_TRANSPORT=http MCP_HTTP_URL=http://127.0.0.1:8001/mcp
@@ -103,7 +102,7 @@ elif [[ "$S3_KIND" == python ]]; then echo "  Local S3    : http://127.0.0.1:900
 elif [[ -n "${S3_BUCKET:-}" ]]; then echo "  S3          : bucket $S3_BUCKET (configured)"
 fi
 case "$DOC_SOURCE" in
-  local)  echo "  Documents   : local folder ${DOCUMENTS_DIR:-data/documents}  (DOCUMENT_SOURCE=local; folder | smb | s3 also available)";;
+  local)  echo "  Documents   : local folder ${DOCUMENTS_DIR:-data/documents} - add files under public/ internal/ confidential/ restricted/ (DOCUMENT_SOURCE=local; folder | smb | s3 also available)";;
   *)      echo "  Documents   : DOCUMENT_SOURCE=$DOC_SOURCE, synced into data/nas_documents";;
 esac
 echo ""

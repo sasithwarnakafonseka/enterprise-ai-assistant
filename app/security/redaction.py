@@ -18,6 +18,8 @@ PII_PATTERNS = {
     # Sri Lankan NIC: old (9 digits + V/X) and new (12 digits)
     "national_id": re.compile(r"\b(\d{9}[VvXx]|\d{12})\b"),
     "phone": re.compile(r"(?<!\d)(\+94|0)7\d[\s-]?\d{3}[\s-]?\d{4}\b"),
+    # personal email addresses; the bank's own staff addresses (INTERNAL_EMAIL_DOMAINS) are kept, see redact()
+    "email": re.compile(r"\b[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+\.)+[A-Za-z]{2,}\b"),
 }
 CARD_CANDIDATE = re.compile(r"\b(?:\d[ -]?){13,19}\b")
 
@@ -35,17 +37,36 @@ def _luhn(number: str) -> bool:
 
 
 def find_sensitive(text: str) -> list[str]:
-    found = [name for name, rx in {**SECRET_PATTERNS, **PII_PATTERNS}.items() if rx.search(text)]
+    found = [name for name, rx in {**SECRET_PATTERNS, **PII_PATTERNS}.items()
+             if (rx.search(text) if name != "email" else "[REDACTED:email]" in _email_rx_sub(text))]
     if any(_luhn(m.group(0)) for m in CARD_CANDIDATE.finditer(text)):
         found.append("card_number")
     return found
+
+
+def _internal_domains() -> tuple[str, ...]:
+    try:
+        from app.core.config import get_settings
+
+        return tuple(d.strip().lower() for d in get_settings().internal_email_domains.split(",") if d.strip())
+    except Exception:  # redaction must never fail
+        return ()
+
+
+def _email_sub(m: re.Match) -> str:
+    addr = m.group(0).lower()
+    return m.group(0) if any(addr.endswith("@" + d) for d in _internal_domains()) else "[REDACTED:email]"
+
+
+def _email_rx_sub(text: str) -> str:
+    return PII_PATTERNS["email"].sub(_email_sub, text)
 
 
 def redact(text: str) -> str:
     if not isinstance(text, str):
         return text
     for name, rx in {**SECRET_PATTERNS, **PII_PATTERNS}.items():
-        text = rx.sub(f"[REDACTED:{name}]", text)
+        text = rx.sub(_email_sub if name == "email" else f"[REDACTED:{name}]", text)
     return CARD_CANDIDATE.sub(lambda m: "[REDACTED:card_number]" if _luhn(m.group(0)) else m.group(0), text)
 
 

@@ -22,10 +22,12 @@ from app.ingestion.sources import LocalFolderSource, build_source  # noqa: E402
 async def run(path: str | None = None, reindex: bool = True) -> dict:
     s = get_settings()
     source = LocalFolderSource(path, name="folder") if path else build_source()
-    if source is None:
-        raise SystemExit("DOCUMENT_SOURCE=local: documents are read from DOCUMENTS_DIR directly, nothing to sync. "
-                         "Set DOCUMENT_SOURCE=folder|smb|s3 to sync from another source (see .env.example)")
-    report = sync(source, s.nas_cache_dir)
+    cache = s.nas_cache_dir
+    if source is None:  # DOCUMENT_SOURCE=local: parse files dropped into DOCUMENTS_DIR/<level>/...
+        from app.ingestion.sources import LevelFoldersSource
+
+        source, cache = LevelFoldersSource(s.documents_dir), s.local_cache_dir
+    report = sync(source, cache)
     result = report.as_dict()
     if report.changed and reindex:
         from scripts.ingest import ingest

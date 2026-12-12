@@ -46,3 +46,21 @@ async def test_vector_db_outage_degrades_gracefully():
     chaos.enable("vector_db")
     res = await get_retriever().search("certificate rotation", "viewer")
     assert res.degraded and res.backend == "local" and res.hits
+
+
+def test_unanswerable_question_returns_nothing_instead_of_guessing():
+    import asyncio
+
+    from app.retrieval.hybrid import get_retriever
+
+    assert asyncio.run(get_retriever().search("What is a good recipe for chocolate cake?", "admin")).hits == []
+    assert asyncio.run(get_retriever().search("What is the minimum password length?", "viewer")).hits
+
+
+def test_question_sentence_outranks_personal_context():
+    import asyncio
+
+    from app.retrieval.hybrid import get_retriever
+
+    q = "My card is [REDACTED:card_number] and my email is [REDACTED:email]. What is the minimum password length?"
+    assert asyncio.run(get_retriever().search(q, "viewer")).hits[0].metadata["doc_id"] == "POL-001"

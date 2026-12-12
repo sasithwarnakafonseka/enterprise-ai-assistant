@@ -11,6 +11,7 @@ the UI / trace show exactly why quality may differ.
 from __future__ import annotations
 
 import asyncio
+import re
 from dataclasses import dataclass, field
 from functools import lru_cache
 
@@ -80,6 +81,7 @@ class HybridRetriever:
         top_k = top_k or s.top_k
         scope = scope_for(subject)
         namespaces = list(scope.levels)
+        query = re.sub(r"\[REDACTED:[a-z_]+\]", " ", query).strip() or query  # placeholders carry no meaning
         filters = dict(filters) if filters else None
         # a caller-supplied access_level filter may only NARROW the role's clearance
         if filters and "access_level" in filters:
@@ -90,7 +92,7 @@ class HybridRetriever:
         if scope_filter:
             filters = {"$and": [filters, scope_filter]} if filters else scope_filter
         sparse = self.bm25.encode_query(query)
-        candidates = top_k * 3 if rerank else top_k
+        candidates = max(top_k * 3, 30) if rerank else top_k  # wide pool: the reranker fixes precision
         emit("retrieval", "Hybrid search started", query=query, namespaces=namespaces, filters=filters or {},
              scope=scope.as_dict(),
              alpha=s.hybrid_alpha)
@@ -124,6 +126,11 @@ class HybridRetriever:
         if rerank:
             hits, reranker = await self.reranker.rerank(query, hits[:candidates], top_k)
         hits = hits[:top_k]
+        floor = s.min_relevance_pinecone if backend == "pinecone" else s.min_relevance_local
+        best = max((h.rerank_score or 0.0 for h in hits), default=0.0)
+        if rerank and floor > 0 and hits and best < floor:  # nothing relevant: say so instead of guessing
+            emit("retrieval", f"No sufficiently relevant documents (best {best:.2f} < {floor:.2f})", best=best)
+            hits = []
 
         hits = [h for h in hits if scope.allows(h.metadata)]  # defence in depth after the store's own filter
         for h in hits:  # retrieved-content validation

@@ -10,6 +10,7 @@ from app.core.events import emit
 from app.memory.store import get_memory
 from app.security.audit import get_audit
 from app.security.guardrails import validate_input
+from app.security.redaction import find_sensitive, redact
 
 
 @node("input_guard", "validating input and scanning for prompt injection", critical=True)
@@ -21,8 +22,14 @@ async def input_guard(state: AgentState) -> dict:
         return {**PER_TURN_DEFAULTS, "blocked": True, "question": "[invalid input]",
                 "messages": [HumanMessage(content="[invalid input]")]}
     risk = {"score": round(check.scan.risk, 2), "categories": check.scan.categories, "matches": check.scan.matches[:5]}
-    update = {**PER_TURN_DEFAULTS, "question": check.text, "input_risk": risk,
-              "messages": [HumanMessage(content=check.text)]}
+    # personal data never travels further: search, the model, memory and traces only see the redacted question
+    text, found = check.text, find_sensitive(check.text)
+    if found:
+        text = redact(text)
+        emit("security", f"Removed personal data from the question before processing: {', '.join(found)}",
+             kinds=found)
+    update = {**PER_TURN_DEFAULTS, "question": text, "input_risk": risk,
+              "messages": [HumanMessage(content=text)]}
     if check.scan.blocked:
         user = state["user"]
         await get_audit().record(user["user_id"], user["role"], "prompt_injection_blocked", "blocked", **risk)

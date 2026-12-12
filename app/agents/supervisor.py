@@ -31,11 +31,11 @@ class RouteDecision(BaseModel):
 
 
 DOC_TYPE_WORDS = {
-    "incident": ("incident", "outage", "postmortem", "post-mortem", "failure report"),
+    "incident": ("incident report", "outage", "postmortem", "post-mortem", "failure report"),
     "policy": ("policy", "policies", "allowed to", "rule"),
     "runbook": ("runbook", "how do i fix", "mitigate", "troubleshoot", "steps to"),
     "architecture": ("architecture", "design of", "components"),
-    "product_spec": ("spec", "specification", "limit", "feature"),
+    "product_spec": ("product spec", "specification"),
     "meeting_notes": ("meeting", "minutes", "decided", "decision"),
 }
 
@@ -64,7 +64,7 @@ def heuristic_route(question: str) -> RouteDecision:
                                     "all incident", "root causes", "compare", "over the year", "last year"))
     numeric = any(k in q for k in ("how many", "count", "statistic", "average", "breakdown", "analy", "total"))
     live = any(k in q for k in ("who ", "owner", "on-call", "on call", "contact", "service status", "status of",
-                                "open incident", "live", "currently", "employee", "directory", "slo"))
+                                "open incident", "live", "currently", "employee directory", "directory", "slo"))
     if research:
         agents = ["research"] + (["tools"] if numeric else [])
         return RouteDecision(intent="deep_research", agents=agents, document_type=doc_type or "incident",
