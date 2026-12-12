@@ -110,7 +110,7 @@ class ReindexArgs(StrictArgs):
 
 
 @tool("reindex_documents", "ADMIN: rebuild the search index from the document store (requires approval).",
-      ReindexArgs, timeout=120)
+      ReindexArgs, timeout=600)
 async def reindex_documents(args: ReindexArgs, *, user: dict, context: dict):
     from scripts.ingest import ingest
 

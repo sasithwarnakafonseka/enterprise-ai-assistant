@@ -82,3 +82,56 @@ def test_cross_encoder_drops_unrelated_sections(monkeypatch):
     monkeypatch.setattr(r.reranker, "rerank", fake_rerank)
     hits = asyncio.run(r.search("What is the minimum password length?", "viewer")).hits
     assert len(hits) == 1 and hits[0].rerank_score == 0.99
+
+
+def test_pinecone_reindex_is_incremental(monkeypatch, tmp_path):
+    """Only new/changed sections are uploaded; removed ones are deleted; unchanged ones are skipped."""
+    import asyncio
+
+    import scripts.ingest as ing
+    from app.core.config import get_settings
+
+    uploaded, deleted = [], []
+
+    class FakeStore:
+        def __init__(self, *a):
+            pass
+
+        def ensure_index(self):
+            return False
+
+        def batches(self, chunks, dense, sparse):
+            return [("internal", [c.id for c in chunks])]
+
+        def upsert_batch(self, ns, v):
+            uploaded.extend(v)
+            return len(v)
+
+        def delete_ids(self, by_ns):
+            deleted.extend(i for ids in by_ns.values() for i in ids)
+            return len(deleted)
+
+    class FakeEmbedder:
+        name, dimension = "fake", 4
+
+        async def embed_documents(self, texts):
+            return [[0.0] * 4 for _ in texts]
+
+    s = get_settings()
+    monkeypatch.setattr(s, "vector_backend", "pinecone")
+    monkeypatch.setattr(s, "pinecone_api_key", "test")
+    monkeypatch.setattr(s, "index_dir", tmp_path)
+    monkeypatch.setattr(ing, "PineconeHybridStore", FakeStore)
+    monkeypatch.setattr(ing, "get_embedder", lambda: FakeEmbedder())
+    first = asyncio.run(ing.ingest())
+    assert first["uploaded"] == first["chunks"] and first["unchanged"] == 0
+    uploaded.clear()
+    second = asyncio.run(ing.ingest())
+    assert second["uploaded"] == 0 and second["unchanged"] == second["chunks"] and not uploaded
+    manifest = tmp_path / f"pinecone_{s.pinecone_index}.json"
+    import json as _j
+    m = _j.loads(manifest.read_text())
+    m["GONE#x"] = ["abc", "internal"]
+    manifest.write_text(_j.dumps(m))
+    third = asyncio.run(ing.ingest())
+    assert third["removed"] == 1 and "GONE#x" in deleted

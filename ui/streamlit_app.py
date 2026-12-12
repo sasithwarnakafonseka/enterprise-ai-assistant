@@ -237,7 +237,8 @@ def render_panel(container, events: list[dict], running: bool) -> None:
 def stream(path: str, payload: dict, answer_box, panel_box) -> dict:
     events, answer, final = [], "", {}
     ss.pending = None
-    with httpx.stream("POST", f"{API}{path}", json=payload, timeout=300,
+    answer_box.caption("⏳ Starting…")
+    with httpx.stream("POST", f"{API}{path}", json=payload, timeout=httpx.Timeout(900, connect=10),
                       headers={"Authorization": f"Bearer {ss.token}"}) as r:
         if r.status_code != 200:
             body = json.loads(r.read() or b"{}")
@@ -255,6 +256,8 @@ def stream(path: str, payload: dict, answer_box, panel_box) -> dict:
                 elif event == "activity":
                     events.append(data)
                     render_panel(panel_box, events, True)
+                    if not answer and data.get("message"):  # say what is happening until the answer starts
+                        answer_box.caption("⏳ " + str(data["message"]).lstrip("▶■ ")[:160])
                 elif event == "approval_required":
                     ss.pending = data
                 elif event == "final":

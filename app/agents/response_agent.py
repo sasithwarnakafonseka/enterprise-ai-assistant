@@ -138,8 +138,10 @@ def format_tool_result(tool: str, result) -> str:
         if tool == "our_bank_products":
             return format_bank_data(result)
         if tool == "reindex_documents":
-            return (f"**Re-index complete:** {result['documents']} documents, {result['chunks']} chunks indexed "
-                    f"(local index{' + Pinecone' if result.get('pinecone') else ''}).")
+            pc = (f" Pinecone: {result.get('uploaded', 0)} uploaded, {result.get('removed', 0)} removed, "
+                  f"{result.get('unchanged', 0)} unchanged." if result.get("pinecone") else "")
+            return (f"**Re-index complete:** {result['documents']} documents, {result['chunks']} chunks in the "
+                    f"local index.{pc}")
     except (KeyError, TypeError):
         pass
     return f"**{tool}** returned: {json.dumps(result, default=str)[:700]}"

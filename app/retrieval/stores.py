@@ -139,20 +139,46 @@ class PineconeHybridStore:
         self.index_name, self.dimension = index_name, dimension
         self._index = None
 
-    def ensure_index(self) -> None:
+    def ensure_index(self) -> bool:
+        """Create the index if missing. Returns True when it was just created (empty)."""
         from pinecone import ServerlessSpec
 
         s = get_settings()
-        if not self.pc.has_index(self.index_name):
-            log.info("pinecone.create_index", name=self.index_name, dimension=self.dimension)
-            self.pc.create_index(name=self.index_name, dimension=self.dimension, metric="dotproduct",
-                                 spec=ServerlessSpec(cloud=s.pinecone_cloud, region=s.pinecone_region))
+        if self.pc.has_index(self.index_name):
+            return False
+        log.info("pinecone.create_index", name=self.index_name, dimension=self.dimension)
+        self.pc.create_index(name=self.index_name, dimension=self.dimension, metric="dotproduct",
+                             spec=ServerlessSpec(cloud=s.pinecone_cloud, region=s.pinecone_region))
+        return True
+
+    def delete_ids(self, by_namespace: dict[str, list[str]]) -> int:
+        n = 0
+        for ns, ids in by_namespace.items():
+            for i in range(0, len(ids), 500):
+                self.index.delete(ids=ids[i:i + 500], namespace=ns)
+                n += len(ids[i:i + 500])
+        return n
 
     @property
     def index(self):
         if self._index is None:
             self._index = self.pc.Index(self.index_name)
         return self._index
+
+    def batches(self, chunks: list[Chunk], dense: list[list[float]], sparse: list[dict]) -> list[tuple[str, list]]:
+        by_ns: dict[str, list[dict]] = {}
+        for c, d, s in zip(chunks, dense, sparse):
+            meta = {k: v for k, v in c.metadata.items() if v is not None}
+            meta["text"] = c.text[:3500]
+            vec = {"id": c.id, "values": d, "metadata": meta}
+            if s["indices"]:
+                vec["sparse_values"] = s
+            by_ns.setdefault(c.metadata["access_level"], []).append(vec)
+        return [(ns, v[i:i + 50]) for ns, v in by_ns.items() for i in range(0, len(v), 50)]
+
+    def upsert_batch(self, namespace: str, vectors: list) -> int:
+        self.index.upsert(vectors=vectors, namespace=namespace)
+        return len(vectors)
 
     def upsert(self, chunks: list[Chunk], dense: list[list[float]], sparse: list[dict]) -> None:
         by_ns: dict[str, list[dict]] = {}
@@ -163,9 +189,12 @@ class PineconeHybridStore:
             if s["indices"]:
                 vec["sparse_values"] = s
             by_ns.setdefault(c.metadata["access_level"], []).append(vec)
+        from concurrent.futures import ThreadPoolExecutor
+
+        batches = [(ns, vectors[i:i + 50]) for ns, vectors in by_ns.items() for i in range(0, len(vectors), 50)]
+        with ThreadPoolExecutor(max_workers=4) as pool:  # parallel batches: upload time is mostly network latency
+            list(pool.map(lambda b: self.index.upsert(vectors=b[1], namespace=b[0]), batches))
         for ns, vectors in by_ns.items():
-            for i in range(0, len(vectors), 50):
-                self.index.upsert(vectors=vectors[i:i + 50], namespace=ns)
             log.info("pinecone.upsert", namespace=ns, count=len(vectors))
 
     def delete_documents(self, doc_ids: list[str]) -> int:
