@@ -25,10 +25,41 @@ REDIS_PID=""
 if [[ -z "${REDIS_URL:-}" ]] && command -v redis-server >/dev/null; then
   REDIS_PASSWORD="$(python -c 'import secrets;print(secrets.token_urlsafe(24))')"
   lsof -ti:6379 | xargs kill 2>/dev/null || true
+  for i in $(seq 1 20); do lsof -ti:6379 >/dev/null || break; sleep 0.25; done   # wait until the port is free
   redis-server --port 6379 --bind 127.0.0.1 --requirepass "$REDIS_PASSWORD" --save '' --appendonly no > logs/redis.log 2>&1 &
   REDIS_PID=$!
   export REDIS_URL="redis://:${REDIS_PASSWORD}@127.0.0.1:6379/0"
-  sleep 1
+  for i in $(seq 1 20); do REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli -p 6379 ping 2>/dev/null | grep -q PONG && break; sleep 0.25; done
+  if ! REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli -p 6379 ping 2>/dev/null | grep -q PONG; then
+    echo "  redis did not start (see logs/redis.log) - using in-memory stores"; unset REDIS_URL; REDIS_PID=""
+  fi
+fi
+
+# local S3 (MinIO): start one if installed and no S3 is configured (brew install minio/stable/minio)
+MINIO_PID=""
+if [[ -z "${S3_BUCKET:-}" ]] && ! grep -qs '^S3_BUCKET=.' .env && command -v minio >/dev/null; then
+  mkdir -p data/minio
+  CRED=data/minio/.credentials
+  if [[ ! -f "$CRED" ]]; then   # one local "account", created once and reused (MinIO needs the same root keys)
+    umask 077
+    printf 'MINIO_ROOT_USER=%s\nMINIO_ROOT_PASSWORD=%s\n' "dev-$(python -c 'import secrets;print(secrets.token_hex(4))')" \
+      "$(python -c 'import secrets;print(secrets.token_urlsafe(24))')" > "$CRED"
+  fi
+  set -a; source "$CRED"; set +a
+  lsof -ti:9000,9001 | xargs kill 2>/dev/null || true
+  for i in $(seq 1 20); do lsof -ti:9000 >/dev/null || break; sleep 0.25; done
+  minio server data/minio/store --address 127.0.0.1:9000 --console-address 127.0.0.1:9001 > logs/minio.log 2>&1 &
+  MINIO_PID=$!
+  export INCLUDE_SAMPLE_DOCUMENTS=false   # the samples now come from S3, so do not index them twice
+  export S3_BUCKET=bank-knowledge S3_ENDPOINT_URL=http://127.0.0.1:9000 \
+         S3_ACCESS_KEY_ID="$MINIO_ROOT_USER" S3_SECRET_ACCESS_KEY="$MINIO_ROOT_PASSWORD"
+  for i in $(seq 1 20); do curl -sf http://127.0.0.1:9000/minio/health/live >/dev/null && break; sleep 0.5; done
+  python scripts/s3_local.py seed
+fi
+
+# pull documents from the configured source (S3, SMB or mounted NAS) and re-index what changed
+if [[ -n "${S3_BUCKET:-}${NAS_PATH:-}${NAS_SMB_SERVER:-}" ]] || grep -qsE '^(S3_BUCKET|NAS_PATH|NAS_SMB_SERVER)=.' .env; then
+  python scripts/sync_nas.py --summary
 fi
 
 export MCP_SERVICE_TOKEN="${MCP_SERVICE_TOKEN:-$(python -c 'import secrets;print(secrets.token_urlsafe(32))')}"
@@ -37,7 +68,7 @@ export MCP_TRANSPORT=http MCP_HTTP_URL=http://127.0.0.1:8001/mcp
 python -m app.mcp_server.server --http > logs/mcp.log 2>&1 &  MCP_PID=$!
 uvicorn app.main:app --port 8000 > logs/api.log 2>&1 &          API_PID=$!
 streamlit run ui/streamlit_app.py --server.port 8501 > logs/ui.log 2>&1 & UI_PID=$!
-trap 'echo; echo "stopping..."; kill $MCP_PID $API_PID $UI_PID $REDIS_PID 2>/dev/null; exit 0' INT TERM
+trap 'echo; echo "stopping..."; kill $MCP_PID $API_PID $UI_PID $REDIS_PID $MINIO_PID 2>/dev/null; exit 0' INT TERM
 
 for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/health >/dev/null && break; sleep 1; done
 echo ""
@@ -46,6 +77,9 @@ echo "  API service : http://127.0.0.1:8000/docs (pid $API_PID, logs/api.log)"
 echo "  UI          : http://localhost:8501     (pid $UI_PID, logs/ui.log)"
 if [[ -n "$REDIS_PID" ]]; then echo "  Redis       : 127.0.0.1:6379 (pid $REDIS_PID, password-protected, sessions + rate limits)"
 else echo "  Redis       : not installed - using in-memory stores (brew install redis)"; fi
+if [[ -n "$MINIO_PID" ]]; then echo "  Local S3    : http://127.0.0.1:9001 console, bucket $S3_BUCKET (login in data/minio/.credentials)"
+elif [[ -n "${S3_BUCKET:-}" ]]; then echo "  S3          : bucket $S3_BUCKET (configured)"
+else echo "  Local S3    : not installed (brew install minio/stable/minio)"; fi
 echo ""
 echo "  Users: viewer/viewer123 · analyst/analyst123 · admin/admin123"
 echo "  Module versions: $(curl -s http://127.0.0.1:8000/health | python -c 'import sys,json;print(json.load(sys.stdin)["modules"])')"

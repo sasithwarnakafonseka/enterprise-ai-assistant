@@ -17,6 +17,9 @@ from typing import Protocol
 
 from app.core.config import get_settings
 from app.core.errors import RateLimitError
+from app.core.logging import get_logger
+
+log = get_logger(__name__)
 
 
 @dataclass
@@ -91,7 +94,8 @@ class RateLimiter:
         capacity, refill = get_settings().bucket(role)
         try:
             ok, remaining, retry_after = await self.store.take(f"user:{user_id}", cost, capacity, refill)
-        except Exception:  # limiter store unreachable: fail CLOSED rather than allow unlimited traffic
+        except Exception as exc:  # limiter store unreachable: fail CLOSED rather than allow unlimited traffic
+            log.error("rate_limit.store_error", error=f"{type(exc).__name__}: {exc}"[:300])
             raise RateLimitError(5.0) from None
         if not ok:
             raise RateLimitError(retry_after)

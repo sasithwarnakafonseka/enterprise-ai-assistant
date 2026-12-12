@@ -45,5 +45,12 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--path", help="sync from this folder instead of the configured NAS")
     ap.add_argument("--no-reindex", action="store_true")
+    ap.add_argument("--summary", action="store_true", help="one-line output")
     a = ap.parse_args()
-    print(json.dumps(asyncio.run(run(a.path, not a.no_reindex)), indent=1))
+    r = asyncio.run(run(a.path, not a.no_reindex))
+    if a.summary:
+        failed = f", {len(r['failed'])} failed" if r["failed"] else ""
+        print(f"  document sync ({r['source']}): {r['scanned']} files, +{r['added']} new, "
+              f"~{r['updated']} changed, -{r['removed']} removed{failed}")
+    else:
+        print(json.dumps(r, indent=1))

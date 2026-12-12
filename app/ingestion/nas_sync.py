@@ -60,7 +60,7 @@ def doc_id_for(rel_path: str) -> str:
 
 
 def _yaml_safe(v: str) -> str:
-    return re.sub(r"[\r\n:\[\]]+", " ", str(v)).strip()[:200]
+    return re.sub(r"[\r\n\[\]]+", " ", str(v)).strip()[:200]
 
 
 @dataclass
@@ -108,7 +108,12 @@ def sync(source: DocumentSource, cache_dir: Path) -> SyncReport:
                 continue
             meta, body = parse(f.rel_path, data)
             cls = classify(f.rel_path)
-            doc_id = doc_id_for(f.rel_path)
+            # a file may name itself (doc id, title, tags...) but NEVER its own access level or department:
+            # those come only from the folder it sits in
+            own_id = str(meta.get("doc_id", ""))
+            doc_id = own_id if re.fullmatch(r"[A-Z]{2,6}-[A-Z0-9-]{1,24}", own_id) else doc_id_for(f.rel_path)
+            if doc_id in {v["doc_id"] for k, v in manifest.items() if k != f.rel_path}:
+                doc_id = doc_id_for(f.rel_path)  # two files claiming one id: the second gets its path-based id
             created = datetime.fromtimestamp(f.mtime, tz=timezone.utc).date().isoformat()
             title = meta.get("title") or Path(f.rel_path).stem.replace("_", " ").replace("-", " ").title()
             front = {
@@ -116,6 +121,15 @@ def sync(source: DocumentSource, cache_dir: Path) -> SyncReport:
                 "department": cls["department"], "access_level": cls["access_level"], "created_date": created,
                 "source": f"{source.name}:{_yaml_safe(f.rel_path)}", "tags": f"[nas, {cls['department']}]",
             }
+            for k in ("severity", "system", "root_cause_category"):
+                if meta.get(k):
+                    front[k] = _yaml_safe(meta[k])
+            if isinstance(meta.get("tags"), list):
+                front["tags"] = "[" + ", ".join(_yaml_safe(t) for t in meta["tags"][:12]) + "]"
+            if re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(meta.get("created_date", ""))):
+                front["created_date"] = meta["created_date"]
+            if meta.get("document_type") and cls["document_type"] == "document":
+                front["document_type"] = _yaml_safe(meta["document_type"])
             md = "---\n" + "\n".join(f"{k}: {v}" for k, v in front.items()) + f"\n---\n# {front['title']}\n\n{body}\n"
             (cache_dir / f"{doc_id}.md").write_text(md, encoding="utf-8")
             (report.updated if prev else report.added).append(f.rel_path)

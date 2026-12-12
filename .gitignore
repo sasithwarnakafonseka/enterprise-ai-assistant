@@ -10,3 +10,4 @@ data/*.db
 logs/
 data/nas_documents/
 .env.production
+data/minio/

@@ -5,6 +5,7 @@
   handles Kerberos/AD auth and the mount is read-only.
 * SMBSource         - connects to a NAS directly over SMB 3 (no mount needed), with
   encryption and signing REQUIRED, using a read-only service account.
+* S3Source          - Amazon S3, or a local S3-compatible MinIO for development.
 
 Both expose the same two calls (`list_files`, `read_bytes`), so the sync job and
 everything downstream do not care where a document came from.
@@ -135,11 +136,60 @@ class SMBSource:
         return data
 
 
+class S3Source:
+    """Amazon S3 or any S3-compatible store (MinIO locally), read-only.
+
+    * only list/get calls are made: give the assistant a read-only policy
+      (s3:ListBucket + s3:GetObject on the bucket/prefix, nothing else)
+    * TLS is required for every endpoint except a local one (localhost / 127.0.0.1)
+    * keys are confined to the configured prefix; `..` and absolute keys are refused
+    """
+
+    def __init__(self, bucket: str, prefix: str = "", endpoint_url: str = "", region: str = "ap-south-1",
+                 access_key_id: str = "", secret_access_key: str = "", name: str = "s3"):
+        import boto3
+        from botocore.config import Config
+
+        local = endpoint_url.startswith(("http://127.0.0.1", "http://localhost", "http://minio"))
+        if endpoint_url and not endpoint_url.startswith("https://") and not local:
+            raise ValueError("S3 endpoint must use https (plain http only for a local MinIO)")
+        self.bucket, self.name = bucket, name
+        self.prefix = prefix.strip("/") + "/" if prefix.strip("/") else ""
+        creds = {"aws_access_key_id": access_key_id, "aws_secret_access_key": secret_access_key} if access_key_id else {}
+        self.s3 = boto3.client("s3", endpoint_url=endpoint_url or None, region_name=region,
+                               config=Config(retries={"max_attempts": 3, "mode": "standard"},
+                                             connect_timeout=5, read_timeout=30,
+                                             s3={"addressing_style": "path" if endpoint_url else "auto"}),
+                               **creds)
+
+    def list_files(self) -> list[SourceFile]:
+        out = []
+        for page in self.s3.get_paginator("list_objects_v2").paginate(Bucket=self.bucket, Prefix=self.prefix):
+            for obj in page.get("Contents", []):
+                rel = obj["Key"][len(self.prefix):]
+                name = rel.rsplit("/", 1)[-1]
+                if (not rel or rel.endswith("/") or any(_skip(p) for p in rel.split("/"))
+                        or Path(name).suffix.lower() not in ALLOWED_EXTENSIONS or obj["Size"] > MAX_FILE_BYTES):
+                    continue
+                out.append(SourceFile(rel, obj["Size"], obj["LastModified"].timestamp()))
+        return sorted(out, key=lambda f: f.rel_path)
+
+    def read_bytes(self, rel_path: str) -> bytes:
+        rel = _check_rel(rel_path)
+        obj = self.s3.get_object(Bucket=self.bucket, Key=self.prefix + rel)
+        if obj["ContentLength"] > MAX_FILE_BYTES:
+            raise ValueError("file too large")
+        return obj["Body"].read(MAX_FILE_BYTES + 1)
+
+
 def build_source() -> DocumentSource | None:
-    """NAS source from settings: SMB when NAS_SMB_SERVER is set, else a mounted folder (NAS_PATH)."""
+    """Configured document source: S3 (S3_BUCKET), SMB (NAS_SMB_SERVER) or a mounted folder (NAS_PATH)."""
     from app.core.config import get_settings
 
     s = get_settings()
+    if s.s3_bucket:
+        return S3Source(s.s3_bucket, s.s3_prefix, s.s3_endpoint_url, s.s3_region, s.s3_access_key_id,
+                        s.s3_secret_access_key, name=f"s3:{s.s3_bucket}")
     if s.nas_smb_server:
         return SMBSource(s.nas_smb_server, s.nas_smb_share, s.nas_smb_username, s.nas_smb_password,
                          s.nas_smb_base_path, s.nas_smb_port)

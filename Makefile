@@ -14,7 +14,6 @@ help: ## list commands
 
 dev: setup env redis versions check test ## DEVELOPMENT, all in one go: set up, check, test, index, run everything
 	@$(PY) scripts/ingest.py --local >/dev/null && echo "index rebuilt"
-	@[ -z "$$NAS_PATH$$NAS_SMB_SERVER" ] || $(PY) scripts/sync_nas.py --no-reindex
 	@source $(VENV)/bin/activate && ./scripts/run_local.sh
 
 run: setup env redis versions ## set up (first time) and run Redis, MCP, API and UI
@@ -34,8 +33,9 @@ $(STAMP): requirements.txt | $(VENV)/bin/python
 env: ## create an offline .env if none exists (never overwrites yours)
 	@[ -f .env ] || { printf 'LLM_PROVIDER=fake\nVECTOR_BACKEND=local\nEMBEDDING_PROVIDER=local\nLANGSMITH_TRACING=false\n' > .env; echo "created offline .env (add API keys to use real models)"; }
 
-redis: ## install Redis with Homebrew if missing (optional; falls back to in-memory stores)
+redis: ## install Redis and MinIO (local S3) with Homebrew if missing (both optional)
 	@command -v redis-server >/dev/null || { command -v brew >/dev/null && brew install redis || echo "redis not installed - using in-memory stores"; }
+	@command -v minio >/dev/null || { command -v brew >/dev/null && brew install minio/stable/minio || echo "minio not installed - no local S3"; }
 
 versions: setup ## refresh the module version table in README.md
 	@$(PY) scripts/module_versions.py readme

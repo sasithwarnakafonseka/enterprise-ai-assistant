@@ -81,6 +81,14 @@ class Settings(BaseSettings):
     nas_smb_username: str = ""
     nas_smb_password: str = ""
     nas_smb_port: int = 445
+
+    # S3 / S3-compatible document source (AWS S3 in production, MinIO locally)
+    s3_bucket: str = ""
+    s3_prefix: str = ""
+    s3_endpoint_url: str = ""   # empty = AWS; http://127.0.0.1:9000 = local MinIO
+    s3_region: str = "ap-south-1"
+    s3_access_key_id: str = ""  # empty = default AWS credential chain (IAM role, profile)
+    s3_secret_access_key: str = ""
     index_dir: Path = ROOT / "data" / "index"
     sqlite_path: Path = ROOT / "data" / "assistant.db"
 
@@ -129,8 +137,11 @@ class Settings(BaseSettings):
         return self
 
 
+    include_sample_documents: bool = True  # false when the samples are served from S3/NAS instead
+
     def corpus_dirs(self) -> list[Path]:
-        return [d for d in (self.documents_dir, self.nas_cache_dir) if d.exists()]
+        dirs = ([self.documents_dir] if self.include_sample_documents else []) + [self.nas_cache_dir]
+        return [d for d in dirs if d.exists()]
 
     def bucket(self, role: str) -> tuple[float, float]:
         raw = getattr(self, f"rate_limit_{role}", "10,0.1")

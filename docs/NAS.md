@@ -1,4 +1,4 @@
-# Internal documents from a NAS
+# Internal documents from a NAS or S3
 
 The assistant indexes documents straight from the bank's NAS (file server). The share's folder structure **is** the access policy.
 
@@ -26,6 +26,16 @@ The document type (incident, runbook, policy, architecture, spec, meeting notes)
 |---|---|---|
 | Mounted share (recommended) | `NAS_PATH=/Volumes/knowledge` (macOS) or `/mnt/nas/knowledge` (Linux), mounted **read-only** | the OS handles AD/Kerberos auth |
 | Direct SMB 3 | `NAS_SMB_SERVER`, `NAS_SMB_SHARE`, `NAS_SMB_BASE_PATH`, `NAS_SMB_USERNAME`, `NAS_SMB_PASSWORD` | no mount available; encryption and signing are **required** |
+
+## S3 (or local MinIO)
+The same folder convention applies to object keys under `S3_PREFIX`, for example `confidential/payments/architecture/card-switch.pdf`.
+
+| Where | Settings |
+|---|---|
+| Local development | `make dev` starts **MinIO** on 127.0.0.1:9000 (console :9001) when it is installed (`brew install minio/stable/minio`). It creates one local account (keys in `data/minio/.credentials`, mode 600), creates the `bank-knowledge` bucket with versioning, uploads the sample documents and syncs them. No AWS account is needed. |
+| AWS | `S3_BUCKET`, `S3_PREFIX`, `S3_REGION`; leave the keys empty to use the instance's IAM role |
+
+Give the assistant a **read-only** identity: `s3:ListBucket` on the bucket (limited to the prefix) and `s3:GetObject` on `bucket/prefix/*`, nothing else. TLS is required for every endpoint except a local MinIO. A file's front-matter may supply its id, title and tags, but **never** its access level or department: those come only from the folder.
 
 ## Running a sync
 * CLI: `python scripts/sync_nas.py` (or `--path <folder>` to try any folder)
