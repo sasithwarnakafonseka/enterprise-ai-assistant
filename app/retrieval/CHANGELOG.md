@@ -1,5 +1,9 @@
 # retrieval changelog
 
+## 1.3.0 (2026-12-12)
+
+- feat(eval): golden evaluation set with quality and safety gates, and fixes it found
+
 ## 1.2.0 (2026-12-12)
 
 - feat(security): per-account knowledge access (clearance, departments, document types)
