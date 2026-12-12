@@ -1,5 +1,9 @@
 # core changelog
 
+## 1.6.2 (2026-12-12)
+
+- perf(retrieval): faster Pinecone search - warm-up, smaller candidate pool, query cache, stage timings
+
 ## 1.6.1 (2026-12-12)
 
 - fix(observability): evaluation passes the .env LangSmith key and redacting tracer; EU endpoint; key check
