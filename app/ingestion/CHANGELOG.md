@@ -1,5 +1,9 @@
 # ingestion changelog
 
+## 1.3.0 (2026-12-12)
+
+- feat(eval): golden evaluation set with quality and safety gates, and fixes it found
+
 ## 1.2.0 (2026-12-12)
 
 - feat(ingestion): DOCUMENT_SOURCE switch (local | folder | smb | s3), local by default
