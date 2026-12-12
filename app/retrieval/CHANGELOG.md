@@ -1,5 +1,9 @@
 # retrieval changelog
 
+## 1.3.1 (2026-12-12)
+
+- maintenance release
+
 ## 1.3.0 (2026-12-12)
 
 - feat(eval): golden evaluation set with quality and safety gates, and fixes it found
