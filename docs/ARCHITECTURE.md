@@ -67,3 +67,18 @@ The model never sees whole documents or the whole corpus, only the catalog, then
 | MCP transport | `MCP_TRANSPORT=stdio\|http` | MCP protocol |
 
 See [MODULES.md](MODULES.md) for module ownership and independent versioning, and [SCALING.md](SCALING.md) for the 600+ user production topology.
+
+## Access to knowledge, per account
+Roles set the maximum classification level. An administrator can narrow each account further: a lower level, chosen departments, and chosen document types. The scope is read from the account store on every request and enforced in three places: which namespaces are queried, a metadata filter on the query, and a re-check after retrieval. The validator then removes any citation outside the caller's scope. "What documents do I have?" lists only what the caller may see.
+
+## Tools and enterprise systems
+* **Enterprise systems (MCP):** staff directory and on-call, service catalogue with live status, incident tracker. Each tool has its own circuit breaker.
+* **Our bank's public product data (AnybanQ MCP server):** products, card offers, loan instalments, branches, hotlines, bank codes and transfer fees. It is scoped in code to one bank: allow-listed upstream tools, the bank argument is forced, every result is filtered, the host is allow-listed, and text is scanned for injected instructions.
+* **Python analysis:** an isolated sandbox over structured records only.
+* **Privileged tools:** re-index and NAS sync pause for human approval, and resume from a durable checkpoint.
+
+## Sessions and history
+The browser holds only an opaque session id. Identity, role, knowledge access and expiry stay on the server (Redis), are checked on every request, and can be revoked instantly. Each user's conversations are stored with personal data already removed. Users can reopen or delete their own conversations and never see anyone else's.
+
+## Evaluation
+A 47-question golden set (`eval/golden_set.json`) runs through the real agent graph with `make eval`. It covers grounded answers, access control, prompt injection, routing, unanswerable questions, personal data and our-bank-only data. Safety results are hard gates in CI. `make cloud-check` runs the same set on Pinecone with every case traced in LangSmith. Results are in [EVALUATION.md](EVALUATION.md).
