@@ -1,5 +1,9 @@
 # security changelog
 
+## 1.5.2 (2026-12-12)
+
+- feat(tools): 'what documents do I have' and 'are our systems live' answered
+
 ## 1.5.1 (2026-12-12)
 
 - feat(security): stay signed in across page refresh; server enforces temporary-password change
