@@ -1,5 +1,9 @@
 # agents changelog
 
+## 1.3.1 (2026-12-12)
+
+- fix(agents): 'how many' fact questions no longer trigger incident statistics; make run loads Pinecone
+
 ## 1.3.0 (2026-12-12)
 
 - feat(eval): golden evaluation set with quality and safety gates, and fixes it found
