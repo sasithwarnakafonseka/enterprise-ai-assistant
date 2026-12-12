@@ -1,5 +1,9 @@
 # agents changelog
 
+## 1.4.0 (2026-12-12)
+
+- feat(tools): 'what documents do I have' and 'are our systems live' answered
+
 ## 1.3.2 (2026-12-12)
 
 - fix(tools): re-index after approval no longer times out on Pinecone; live progress in the chat
