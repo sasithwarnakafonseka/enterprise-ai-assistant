@@ -1,5 +1,9 @@
 # core changelog
 
+## 1.6.1 (2026-12-12)
+
+- fix(observability): evaluation passes the .env LangSmith key and redacting tracer; EU endpoint; key check
+
 ## 1.6.0 (2026-12-12)
 
 - feat(eval): golden evaluation set with quality and safety gates, and fixes it found
