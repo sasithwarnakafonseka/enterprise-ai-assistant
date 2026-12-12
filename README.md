@@ -13,6 +13,7 @@ An enterprise-grade conversational assistant for a commercial bank's internal kn
 - **Plug-and-play and distributed**: swap LLM (cloud ↔ on-prem), embeddings, vector DB, auth, tools or agents through configuration or contracts. Separate `ui`, `api` and `mcp` services, each module versioned independently. See [docs/MODULES.md](docs/MODULES.md).
 - **NAS and S3 ingestion**: indexes internal documents (md, txt, pdf, docx) from a mounted share, encrypted SMB 3, AWS S3 or a local MinIO; the share's folder structure is the access policy, and unclassified files are admin-only. See [docs/NAS.md](docs/NAS.md).
 - **Production scaling path**: stateless FastAPI replicas → Redis job queue → autoscaled LangGraph workers, global Redis rate limiter, Postgres checkpointer, Claude or on-prem vLLM. See [docs/SCALING.md](docs/SCALING.md).
+- **Admin console**: account management (create, change role or department, disable, reset password, sign out everywhere), a filterable hash-chained activity log, and a per-account history of logins, actions, denials and questions asked.
 - **Graceful degradation**: Pinecone → local index; LLM → fallback model → extractive answer; MCP → circuit breaker. Admins can trigger each failure live from the UI.
 
 ## How the evaluation criteria map to the code

@@ -39,6 +39,25 @@ class FeedbackRequest(Strict):
     comment: str = Field("", max_length=500)
 
 
+class AccountCreate(Strict):
+    username: str = Field(min_length=3, max_length=32, pattern=r"^[a-z0-9._-]+$")
+    name: str = Field(min_length=2, max_length=80)
+    role: Literal["viewer", "analyst", "admin"]
+    department: str = Field(min_length=2, max_length=40, pattern=r"^[A-Za-z0-9 _-]+$")
+
+
+class AccountUpdate(Strict):
+    name: str | None = Field(None, min_length=2, max_length=80)
+    role: Literal["viewer", "analyst", "admin"] | None = None
+    department: str | None = Field(None, min_length=2, max_length=40, pattern=r"^[A-Za-z0-9 _-]+$")
+    disabled: bool | None = None
+
+
+class PasswordChange(Strict):
+    current_password: str = Field(min_length=1, max_length=256)
+    new_password: str = Field(min_length=12, max_length=256)
+
+
 class ChaosRequest(Strict):
     fault: Literal["vector_db", "llm", "mcp", "tool_timeout", "all"]
     enabled: bool

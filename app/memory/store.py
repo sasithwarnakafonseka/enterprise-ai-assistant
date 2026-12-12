@@ -105,6 +105,17 @@ class LongTermMemory:
         scored.sort(key=lambda x: x[0], reverse=True)
         return {"facts": facts, "related_history": [s for _, s in scored[:k]]}
 
+    async def history(self, user_id: str, limit: int = 50) -> list[dict]:
+        rows = await asyncio.to_thread(
+            self._query, "SELECT ts, session_id, intent, question, answer_preview FROM interactions WHERE user_id=? "
+                         "ORDER BY ts DESC LIMIT ?", (user_id, limit))
+        return [dict(zip(("ts", "session_id", "intent", "question", "answer_preview"), r)) for r in rows]
+
+    async def feedback_for(self, user_id: str) -> dict:
+        rows = await asyncio.to_thread(self._query, "SELECT score, COUNT(*) FROM feedback WHERE user_id=? GROUP BY score",
+                                       (user_id,))
+        return {("positive" if s > 0 else "negative"): c for s, c in rows}
+
     async def feedback_stats(self) -> dict:
         rows = await asyncio.to_thread(self._query, "SELECT score, COUNT(*) FROM feedback GROUP BY score", ())
         return {str(score): count for score, count in rows}

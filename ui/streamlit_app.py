@@ -47,7 +47,12 @@ with st.sidebar:
                 st.error(r.json().get("message", "Login failed"))
         st.stop()
 
-    me = api("GET", "/auth/me").json()
+    r_me = api("GET", "/auth/me")
+    if r_me.status_code != 200:  # session expired, revoked, or account disabled
+        ss.token, ss.user = None, None
+        st.warning("Your session has ended. Please sign in again.")
+        st.rerun()
+    me = r_me.json()
     st.success(f"{me['name']} · **{me['role'].upper()}**")
     st.caption(f"Data clearance: {', '.join(me['data_clearance'])}")
     st.caption(f"Tools: {', '.join(me['tools'])}")
@@ -63,8 +68,10 @@ with st.sidebar:
         ss.chat, ss.activity = [], []
         st.rerun()
 
+    mode = "Chat"
     if me["role"] == "admin":
         st.divider()
+        mode = st.radio("View", ["Chat", "Admin console"], horizontal=True, key="mode")
         st.subheader("Resilience demo (chaos)")
         health = api("GET", "/health").json()
         active = set(health["active_faults"])
@@ -74,17 +81,40 @@ with st.sidebar:
             if on != (fault in active):
                 api("POST", "/admin/chaos", json={"fault": fault, "enabled": on})
                 st.rerun()
-        with st.expander("Audit log (hash-chained)"):
-            a = api("GET", "/admin/audit", params={"limit": 15}).json()
-            st.write("Integrity:", "✅ valid" if a["integrity"]["valid"] else "❌ TAMPERED", a["integrity"])
-            for e in a["events"]:
-                st.caption(f"#{e['seq']} {e['actor']} · {e['action']} · {e['outcome']}")
     st.divider()
     h = api("GET", "/health").json()
     st.caption(f"LLM: {h['llm_provider']} · Vector DB: {h['vector_backend']} · Tracing: "
                f"{'LangSmith ✅' if h['tracing'] else 'off'}")
     st.caption("Modules: " + ", ".join(f"{k} {v}" for k, v in h["modules"].items()))
 
+
+# ---------------------------------------------------------------- first sign-in: new password
+if (ss.user or {}).get("must_change_password"):
+    st.header("Set a new password")
+    st.info("Your account uses a temporary password. Choose a new one (at least 12 characters, letters with digits "
+            "or symbols) to continue.")
+    with st.form("change_pw"):
+        cur = st.text_input("Temporary password", type="password")
+        new = st.text_input("New password", type="password")
+        again = st.text_input("Repeat new password", type="password")
+        if st.form_submit_button("Change password"):
+            if new != again:
+                st.error("The new passwords do not match")
+            else:
+                r = api("POST", "/auth/change-password", json={"current_password": cur, "new_password": new})
+                if r.status_code == 200:
+                    ss.token, ss.user = None, None  # all sessions end; sign in with the new password
+                    st.success("Password changed. Please sign in again.")
+                    st.rerun()
+                st.error(r.json().get("message", "Could not change the password"))
+    st.stop()
+
+# ---------------------------------------------------------------- admin console
+if mode == "Admin console":
+    import admin_console
+
+    admin_console.render(api, me)
+    st.stop()
 
 # ---------------------------------------------------------------- layout
 chat_col, panel_col = st.columns([3, 2], gap="large")

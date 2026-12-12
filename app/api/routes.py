@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import time
 import uuid
 from collections.abc import AsyncIterator
 
@@ -12,13 +13,16 @@ from sse_starlette.sse import EventSourceResponse
 import app as app_pkg
 from app.agents.supervisor import heuristic_route
 from app.api.deps import current_principal, require_role
-from app.api.schemas import ChaosRequest, ChatRequest, FeedbackRequest, LoginRequest, ResumeRequest, TokenResponse
+from app.api.schemas import (AccountCreate, AccountUpdate, ChaosRequest, ChatRequest, FeedbackRequest, LoginRequest,
+                             PasswordChange, ResumeRequest, TokenResponse)
 from app.core import chaos
 from app.core.config import get_settings
+from app.core.errors import AuthenticationError, AuthorizationError, InvalidRequestError
 from app.core.modules import check_compatibility, registry as module_registry
 from app.core.logging import get_logger
 from app.core.observability import send_feedback, tracer_callbacks
 from app.memory.store import get_memory
+from app.security.accounts import get_accounts
 from app.security.audit import get_audit
 from app.security.auth import Principal, authenticate, issue_token, revoke, revoke_user
 from app.security.sessions import fingerprint, sessions
@@ -51,8 +55,25 @@ async def login(body: LoginRequest, request: Request):
         await get_audit().record(body.username, "-", "login", "failed", ip=ip)
         raise
     await get_audit().record(p.user_id, p.role.value, "login", "success", ip=ip)
+    get_accounts().record_login(p.user_id, ip)
     token = issue_token(p, fingerprint(request.headers.get("user-agent")))
-    return TokenResponse(access_token=token, user=p.as_dict())
+    acc = get_accounts().get(p.user_id)
+    return TokenResponse(access_token=token, user={**p.as_dict(), "must_change_password": acc.must_change_password})
+
+
+@router.post("/auth/change-password", tags=["auth"])
+async def change_password(body: PasswordChange, request: Request, p: Principal = Depends(current_principal)):
+    try:
+        authenticate(p.user_id, body.current_password)
+    except Exception:
+        await get_audit().record(p.user_id, p.role.value, "password_change", "failed", reason="wrong current password")
+        raise AuthenticationError("current password is incorrect") from None
+    if body.new_password == body.current_password:
+        raise InvalidRequestError("new password must differ from the current one")
+    get_accounts().set_password(p.user_id, body.new_password)
+    ended = revoke_user(p.user_id)  # sign out everywhere, then the client signs in again
+    await get_audit().record(p.user_id, p.role.value, "password_change", "success", sessions_ended=ended)
+    return {"ok": True, "sessions_ended": ended}
 
 
 @router.post("/auth/logout", tags=["auth"])
@@ -113,6 +134,8 @@ async def chat_stream(body: ChatRequest, request: Request, p: Principal = Depend
     intent_hint = heuristic_route(body.message).intent
     await limiter.check(p.user_id, p.role.value, INTENT_COST.get(intent_hint, 1.0))
     run_id = str(uuid.uuid4())
+    await get_audit().record(p.user_id, p.role.value, "chat_turn", "started", intent=intent_hint,
+                             session=body.session_id, run_id=run_id, chars=len(body.message))
     inp = {"question": body.message, "user": p.as_dict(), "session_id": body.session_id}
     return EventSourceResponse(_stream(_graph(request), inp, _config(p, body.session_id, run_id, intent_hint), run_id))
 
@@ -150,9 +173,75 @@ async def forget_me(p: Principal = Depends(current_principal)):
 
 # ---------------------------------------------------------------- admin
 @router.get("/admin/audit", tags=["admin"])
-async def audit(limit: int = 50, p: Principal = Depends(require_role(Role.ADMIN))):
+async def audit(limit: int = 100, actor: str | None = None, action: str | None = None, outcome: str | None = None,
+                since_hours: float | None = None, p: Principal = Depends(require_role(Role.ADMIN))):
     a = get_audit()
-    return {"integrity": a.verify(), "events": a.tail(min(max(limit, 1), 200))}
+    since = time.time() - since_hours * 3600 if since_hours else None
+    return {"integrity": a.verify(), "summary": a.summary(),
+            "events": a.query(actor=actor, action=action, outcome=outcome, since=since, limit=limit)}
+
+
+# ---------------------------------------------------------------- account management (admin)
+async def _audit_admin(p: Principal, action: str, outcome: str, **detail) -> None:
+    await get_audit().record(p.user_id, p.role.value, action, outcome, **detail)
+
+
+@router.get("/admin/accounts", tags=["admin"])
+async def list_accounts(p: Principal = Depends(require_role(Role.ADMIN))):
+    return {"accounts": [{**a.public(), "active_sessions": sessions.active_count(a.username)}
+                         for a in get_accounts().list()]}
+
+
+@router.post("/admin/accounts", tags=["admin"])
+async def create_account(body: AccountCreate, p: Principal = Depends(require_role(Role.ADMIN))):
+    acc, temp = get_accounts().create(body.username, body.name, Role(body.role), body.department, p.user_id)
+    await _audit_admin(p, "account_created", "success", target=acc.username, new_role=acc.role.value,
+                       department=acc.department)
+    # the temporary password is returned ONCE and never stored or logged in plain text
+    return {"account": acc.public(), "temporary_password": temp}
+
+
+@router.patch("/admin/accounts/{username}", tags=["admin"])
+async def update_account(username: str, body: AccountUpdate, p: Principal = Depends(require_role(Role.ADMIN))):
+    try:
+        acc, changes = get_accounts().update(username, p.user_id, name=body.name,
+                                             role=Role(body.role) if body.role else None,
+                                             department=body.department, disabled=body.disabled)
+    except AuthorizationError as exc:
+        await _audit_admin(p, "account_updated", "denied", target=username, reason=str(exc))
+        raise
+    ended = 0
+    if any(c.startswith(("role", "disabled")) for c in changes):
+        ended = revoke_user(username)  # new role or disabled: existing sessions end immediately
+    await _audit_admin(p, "account_updated", "success", target=username, changes=changes, sessions_ended=ended)
+    return {"account": acc.public(), "changes": changes, "sessions_ended": ended}
+
+
+@router.post("/admin/accounts/{username}/reset-password", tags=["admin"])
+async def reset_password(username: str, p: Principal = Depends(require_role(Role.ADMIN))):
+    temp = get_accounts().reset_password(username)
+    ended = revoke_user(username)
+    await _audit_admin(p, "password_reset", "success", target=username, sessions_ended=ended)
+    return {"username": username, "temporary_password": temp, "sessions_ended": ended}
+
+
+@router.get("/admin/accounts/{username}/history", tags=["admin"])
+async def account_history(username: str, limit: int = 100, p: Principal = Depends(require_role(Role.ADMIN))):
+    acc = get_accounts().get(username)
+    if acc is None:
+        raise InvalidRequestError("no such account")
+    events = get_audit().query(involving=username, limit=limit)
+    logins = [e for e in events if e["action"] == "login"]
+    await _audit_admin(p, "account_history_viewed", "success", target=username)
+    return {
+        "account": {**acc.public(), "active_sessions": sessions.active_count(username)},
+        "stats": {"events": len(events), "logins_ok": sum(e["outcome"] == "success" for e in logins),
+                  "logins_failed": sum(e["outcome"] == "failed" for e in logins),
+                  "denied_or_blocked": sum(e["outcome"] in ("denied", "blocked", "rejected") for e in events),
+                  "feedback": await get_memory().feedback_for(username)},
+        "events": events,
+        "questions": await get_memory().history(username, limit=50),
+    }
 
 
 @router.post("/admin/chaos", tags=["admin"])

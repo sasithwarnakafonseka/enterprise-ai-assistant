@@ -10,7 +10,7 @@
 * in both modes the role comes ONLY from the server's user store / verified
   token, never from the request body or the conversation
 
-Swap point: replace `USERS` + `authenticate()` with Keycloak/OIDC token
+Swap point: replace the account store + `authenticate()` with Keycloak/OIDC token
 verification; the rest of the system only consumes `Principal`.
 """
 from __future__ import annotations
@@ -18,6 +18,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import os
+import secrets
 import time
 import uuid
 from dataclasses import dataclass
@@ -56,15 +57,16 @@ class Principal:
         return {"user_id": self.user_id, "name": self.name, "role": self.role.value, "department": self.department}
 
 
-# Demo accounts (Option A). Hashes are computed at start-up from env-overridable
-# passwords so no plaintext password lives in the repository history in prod.
-_s = get_settings()
-_DEMO = [  # development defaults; production refuses to start unless real passwords are set
-    ("viewer", "Nimal Perera", Role.VIEWER, "retail", _s.demo_viewer_password or "viewer123"),
-    ("analyst", "Ayesha Fernando", Role.ANALYST, "payments", _s.demo_analyst_password or "analyst123"),
-    ("admin", "Kasun Silva", Role.ADMIN, "technology", _s.demo_admin_password or "admin123"),
-]
-USERS = {u: {"name": n, "role": r, "department": d, "password_hash": hash_password(p)} for u, n, r, d, p in _DEMO}
+# Accounts live in the persistent account store (accounts.py), seeded with the
+# demo users on first start and managed by administrators at runtime.
+_DUMMY_HASH = hash_password(secrets.token_urlsafe(16))  # uniform timing for unknown users
+
+
+def _account(username: str):
+    from app.security.accounts import get_accounts
+
+    return get_accounts().get(username)
+
 
 _failures: dict[str, list[float]] = {}
 _revoked: set[str] = set()
@@ -81,19 +83,21 @@ def _locked(username: str) -> bool:
 def authenticate(username: str, password: str) -> Principal:
     if _locked(username):
         raise AuthenticationError("account temporarily locked after repeated failures")
-    user = USERS.get(username)
+    acc = _account(username)
     # always run a hash check to keep timing uniform for unknown users
-    ok = verify_password(password, user["password_hash"] if user else USERS["viewer"]["password_hash"]) and user
-    if not ok:
+    ok = verify_password(password, acc.password_hash if acc else _DUMMY_HASH) and acc is not None
+    if not ok or acc.disabled:  # same message for a disabled account: no account enumeration
         _failures.setdefault(username, []).append(time.time())
         raise AuthenticationError("invalid username or password")
     _failures.pop(username, None)
-    return Principal(username, user["name"], user["role"], user["department"])
+    return Principal(username, acc.name, acc.role, acc.department)
 
 
-def _principal(user_id: str) -> Principal:
-    user = USERS[user_id]
-    return Principal(user_id, user["name"], user["role"], user["department"])
+def _principal(user_id: str) -> Principal | None:
+    acc = _account(user_id)
+    if acc is None or acc.disabled:
+        return None
+    return Principal(user_id, acc.name, acc.role, acc.department)
 
 
 def issue_token(p: Principal, client_fp: str = "") -> str:
@@ -113,9 +117,10 @@ def verify_token(token: str, client_fp: str = "") -> Principal:
         if len(token) > 128:
             raise AuthenticationError("invalid session")
         user_id = sessions.resolve(token, client_fp)
-        if user_id is None or user_id not in USERS:
+        p = _principal(user_id) if user_id else None  # role and status read fresh on every request
+        if p is None:
             raise AuthenticationError("session expired or invalid")
-        return _principal(user_id)  # role read fresh from the user store every request
+        return p
     try:
         claims = jwt.decode(token, s.jwt_secret, algorithms=["HS256"], audience=AUDIENCE, issuer=ISSUER,
                             options={"require": ["exp", "iat", "sub", "role", "jti"]})
@@ -123,9 +128,10 @@ def verify_token(token: str, client_fp: str = "") -> Principal:
         raise AuthenticationError(f"invalid token: {exc}") from exc
     if claims["jti"] in _revoked:
         raise AuthenticationError("token revoked")
-    if claims["sub"] not in USERS or USERS[claims["sub"]]["role"].value != claims["role"]:
+    p = _principal(claims["sub"])
+    if p is None or p.role.value != claims["role"]:
         raise AuthenticationError("token subject no longer valid")
-    return Principal(claims["sub"], claims["name"], Role(claims["role"]), claims["dept"])
+    return p
 
 
 def revoke(token: str) -> None:

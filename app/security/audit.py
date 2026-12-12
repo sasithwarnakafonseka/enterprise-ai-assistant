@@ -55,6 +55,37 @@ class AuditLog:
         cols = [c[0] for c in cur.description]
         return [dict(zip(cols, r)) for r in cur.fetchall()]
 
+    def query(self, *, actor: str | None = None, action: str | None = None, outcome: str | None = None,
+              target: str | None = None, involving: str | None = None, since: float | None = None,
+              limit: int = 100) -> list[dict]:
+        """Filtered, newest first. `involving` = events BY the user or ABOUT the user (detail.target)."""
+        where, params = [], []
+        if actor:
+            where.append("actor = ?"); params.append(actor)
+        if action:
+            where.append("action LIKE ?"); params.append(f"%{action}%")
+        if outcome:
+            where.append("outcome = ?"); params.append(outcome)
+        if target:
+            where.append("detail LIKE ?"); params.append(f'%"target": "{target}"%')
+        if involving:
+            where.append("(actor = ? OR detail LIKE ?)"); params += [involving, f'%"target": "{involving}"%']
+        if since:
+            where.append("ts >= ?"); params.append(since)
+        sql = ("SELECT seq, ts, actor, role, action, outcome, detail, hash FROM audit"
+               + (" WHERE " + " AND ".join(where) if where else "") + " ORDER BY seq DESC LIMIT ?")
+        with self.lock:
+            cur = self.conn.execute(sql, (*params, max(1, min(limit, 1000))))
+            cols = [c[0] for c in cur.description]
+            return [dict(zip(cols, r)) for r in cur.fetchall()]
+
+    def summary(self) -> dict:
+        with self.lock:
+            by_outcome = dict(self.conn.execute("SELECT outcome, COUNT(*) FROM audit GROUP BY outcome").fetchall())
+            by_action = dict(self.conn.execute(
+                "SELECT action, COUNT(*) FROM audit GROUP BY action ORDER BY COUNT(*) DESC LIMIT 12").fetchall())
+        return {"by_outcome": by_outcome, "by_action": by_action}
+
     def verify(self) -> dict:
         prev, count = GENESIS, 0
         for ts, actor, role, action, outcome, detail, prev_hash, h in self.conn.execute(

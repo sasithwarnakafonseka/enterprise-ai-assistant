@@ -178,6 +178,12 @@ class SessionManager:
     def destroy_user(self, user_id: str) -> int:
         return self.store.delete_user(user_id)
 
+    def active_count(self, user_id: str) -> int:
+        try:
+            return self.store.count_user(user_id)
+        except Exception:
+            return 0
+
 
 def build_store() -> SessionStore:
     from app.core.config import get_settings
