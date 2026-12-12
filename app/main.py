@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse
 from app.agents.graph import build_graph
 from app.api.routes import router
 from app.core.config import get_settings
-from app.core.errors import AssistantError, RateLimitError
+from app.core.errors import AssistantError, RateLimitError, StoreUnavailableError
 from app.core.logging import configure_logging, get_logger
 from app.core.observability import configure_tracing
 from app.retrieval.hybrid import get_retriever
@@ -79,6 +79,8 @@ async def assistant_error(request: Request, exc: AssistantError):
     log.warning("request.error", code=exc.code, detail=str(exc))
     headers = {"Retry-After": f"{exc.retry_after:.0f}"} if isinstance(exc, RateLimitError) else None
     message = exc.user_message if exc.status_code >= 500 else (str(exc) or exc.user_message)
+    if isinstance(exc, StoreUnavailableError):
+        headers = {"Retry-After": "5"}
     return JSONResponse({"error": exc.code, "message": message}, status_code=exc.status_code, headers=headers)
 
 

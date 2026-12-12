@@ -20,18 +20,26 @@ mkdir -p logs
 # build the local index on first run
 [[ -f data/index/local_index.json ]] || python scripts/ingest.py --local
 
-# shared session / rate-limit store: start a local Redis if one is installed (brew install redis)
+# shared session / rate-limit store: our own password-protected Redis on port 6380, so it never
+# clashes with a Homebrew "brew services" Redis on 6379 (install: brew install redis)
 REDIS_PID=""
+REDIS_PORT=6380
 if [[ -z "${REDIS_URL:-}" ]] && command -v redis-server >/dev/null; then
   REDIS_PASSWORD="$(python -c 'import secrets;print(secrets.token_urlsafe(24))')"
-  lsof -ti:6379 | xargs kill 2>/dev/null || true
-  for i in $(seq 1 20); do lsof -ti:6379 >/dev/null || break; sleep 0.25; done   # wait until the port is free
-  redis-server --port 6379 --bind 127.0.0.1 --requirepass "$REDIS_PASSWORD" --save '' --appendonly no > logs/redis.log 2>&1 &
+  lsof -ti:$REDIS_PORT | xargs kill 2>/dev/null || true
+  for i in $(seq 1 20); do lsof -ti:$REDIS_PORT >/dev/null || break; sleep 0.25; done
+  redis-server --port $REDIS_PORT --bind 127.0.0.1 --requirepass "$REDIS_PASSWORD" --save '' --appendonly no > logs/redis.log 2>&1 &
   REDIS_PID=$!
-  export REDIS_URL="redis://:${REDIS_PASSWORD}@127.0.0.1:6379/0"
-  for i in $(seq 1 20); do REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli -p 6379 ping 2>/dev/null | grep -q PONG && break; sleep 0.25; done
-  if ! REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli -p 6379 ping 2>/dev/null | grep -q PONG; then
-    echo "  redis did not start (see logs/redis.log) - using in-memory stores"; unset REDIS_URL; REDIS_PID=""
+  export REDIS_URL="redis://:${REDIS_PASSWORD}@127.0.0.1:${REDIS_PORT}/0"
+  # verify exactly as the app will connect (password auth through redis-py), not just "something answers"
+  ok=""
+  for i in $(seq 1 20); do
+    python -c 'import os,redis;redis.Redis.from_url(os.environ["REDIS_URL"],socket_timeout=1).ping()' 2>/dev/null && { ok=1; break; }
+    sleep 0.25
+  done
+  if [[ -z "$ok" ]]; then
+    echo "  redis did not start on port $REDIS_PORT (see logs/redis.log) - using in-memory stores"
+    kill $REDIS_PID 2>/dev/null || true; unset REDIS_URL; REDIS_PID=""
   fi
 fi
 
@@ -75,7 +83,7 @@ echo ""
 echo "  MCP service : http://127.0.0.1:8001   (pid $MCP_PID, logs/mcp.log)"
 echo "  API service : http://127.0.0.1:8000/docs (pid $API_PID, logs/api.log)"
 echo "  UI          : http://localhost:8501     (pid $UI_PID, logs/ui.log)"
-if [[ -n "$REDIS_PID" ]]; then echo "  Redis       : 127.0.0.1:6379 (pid $REDIS_PID, password-protected, sessions + rate limits)"
+if [[ -n "$REDIS_PID" ]]; then echo "  Redis       : 127.0.0.1:$REDIS_PORT (pid $REDIS_PID, password-protected, sessions + rate limits)"
 else echo "  Redis       : not installed - using in-memory stores (brew install redis)"; fi
 if [[ -n "$MINIO_PID" ]]; then echo "  Local S3    : http://127.0.0.1:9001 console, bucket $S3_BUCKET (login in data/minio/.credentials)"
 elif [[ -n "${S3_BUCKET:-}" ]]; then echo "  S3          : bucket $S3_BUCKET (configured)"

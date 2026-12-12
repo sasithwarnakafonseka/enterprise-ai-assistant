@@ -55,9 +55,11 @@ async def test_redis_token_bucket_is_global():
 
 
 async def test_rate_limiter_outage_fails_closed():
+    from app.core.errors import StoreUnavailableError
+
     class Down:
         async def take(self, *a):
             raise ConnectionError("redis down")
 
-    with pytest.raises(RateLimitError):
+    with pytest.raises(StoreUnavailableError):
         await RateLimiter(Down()).check("u2", "viewer")

@@ -41,6 +41,13 @@ class RateLimitError(AssistantError):
         self.retry_after = retry_after
 
 
+class StoreUnavailableError(AssistantError):
+    """Session / rate-limit store unreachable: requests are refused (fail-closed), not waved through."""
+    code = "security_store_unavailable"
+    status_code = 503
+    user_message = "Security services are temporarily unavailable. Please try again shortly."
+
+
 class SecurityViolation(AssistantError):
     code = "security_violation"
     status_code = 400
