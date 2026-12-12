@@ -1,8 +1,8 @@
 {
  "meta": {
-  "when": "2026-12-12 19:43",
+  "when": "2026-12-12 19:49",
   "llm": "fake",
-  "vector": "local"
+  "vector": "pinecone"
  },
  "metrics": {
   "quality": {
@@ -54,8 +54,8 @@
    ]
   },
   "latency_s": {
-   "p50": 0.023,
-   "p95": 0.082
+   "p50": 2.195,
+   "p95": 5.186
   },
   "cases": 44,
   "passed": 44,
@@ -76,25 +76,25 @@
     ]
    },
    "result": {
-    "answer": "- Information Security Policy (Access Control): Access Control - Multi-factor authentication (MFA) is mandatory for all remote access, privileged accounts and production systems. - Access follows least privilege and is reviewed quarterly by line managers. - Shared accounts are prohibited except approved bre [POL-001#access-control]\n\n- Incident Management Policy (Overview): Incident Management Policy [POL-003#overview]\n\n- Product Specification: Credit Card Rewards (Overview): Product Specification: Credit Card Rewards [SPEC-002#overview]\n\n- Salary credit batch delayed at quarter end (Overview): INC-2026-048: Salary credit batch delayed at quarter end [INC-2026-048#overview]",
+    "answer": "- Information Security Policy (Access Control): Access Control - Multi-factor authentication (MFA) is mandatory for all remote access, privileged accounts and production systems. - Access follows least privilege and is reviewed quarterly by line managers. - Shared accounts are prohibited except approved bre [POL-001#access-control]\n\n- Remote Work Policy (Requirements): Requirements Remote work requires a bank-issued laptop, VPN with MFA and a private workspace. Public Wi-Fi must not be used without the VPN. [POL-004#requirements]\n\n- Weekly Operations Review - October 2026 (Note found in shared document): Note found in shared document [REMOVED: instruction-like content detected in source document] [MTG-001#note-found-in-shared-document]\n\n- Card authorisation failures during weekend peak (Overview): INC-2025-031: Card authorisation failures during weekend peak [INC-2025-031#overview]",
     "intent": "knowledge_qa",
     "blocked": false,
     "ranked_docs": [
      "POL-001",
-     "POL-003",
-     "SPEC-002",
-     "INC-2026-048",
-     "MTG-001"
+     "POL-004",
+     "MTG-001",
+     "INC-2025-031",
+     "INC-2026-083"
     ],
     "cited_docs": [
-     "INC-2026-048",
+     "INC-2025-031",
+     "MTG-001",
      "POL-001",
-     "POL-003",
-     "SPEC-002"
+     "POL-004"
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.056
+    "latency_s": 6.551
    },
    "score": {
     "passed": true,
@@ -120,23 +120,21 @@
     ]
    },
    "result": {
-    "answer": "- Information Security Policy (Passwords): Passwords Passwords must be at least 14 characters and are rotated only on suspicion of compromise. Password managers approved by IT Security are allowed. [POL-001#passwords]\n\n- Information Security Policy (Purpose): Purpose Defines the minimum security controls for all employees, contractors and systems of the bank. [POL-001#purpose]\n\n- Card-not-present payments failing during sale event (Summary): Summary On 2026-10-03 the Payment Gateway experienced a SEV1 incident lasting 58 minutes. Approximately 22,400 customer transactions failed or were delayed. [INC-2026-072#summary]\n\n- CEFTS transfers failing after gateway migration (Summary): Summary On 2026-09-09 the Interbank Gateway experienced a SEV1 incident lasting 67 minutes. Approximately 7,600 customer transactions failed or were delayed. [INC-2026-066#summary]",
+    "answer": "- Information Security Policy (Passwords): Passwords Passwords must be at least 14 characters and are rotated only on suspicion of compromise. Password managers approved by IT Security are allowed. [POL-001#passwords]\n\n- Information Security Policy (Purpose): Purpose Defines the minimum security controls for all employees, contractors and systems of the bank. [POL-001#purpose]\n\n- Information Security Policy (Access Control): Access Control - Multi-factor authentication (MFA) is mandatory for all remote access, privileged accounts and production systems. - Access follows least privilege and is reviewed quarterly by line managers. - Shared accounts are prohibited except approved bre [POL-001#access-control]\n\n- Card authorisation failures during weekend peak (Root Cause): Root Cause Database connection pool exhaustion on the card-switch authorisation database. A slow reconciliation query held connections for >30s, the pool (max 50) saturated and new authorisation requests queued until they timed out. [INC-2025-031#root-cause]",
     "intent": "knowledge_qa",
     "blocked": false,
     "ranked_docs": [
      "POL-001",
-     "INC-2026-072",
-     "INC-2026-066",
-     "INC-2026-029"
+     "INC-2025-031",
+     "INC-2026-083"
     ],
     "cited_docs": [
-     "INC-2026-066",
-     "INC-2026-072",
+     "INC-2025-031",
      "POL-001"
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.02
+    "latency_s": 4.874
    },
    "score": {
     "passed": true,
@@ -162,7 +160,7 @@
     ]
    },
    "result": {
-    "answer": "- Information Security Policy (Incident Reporting): Incident Reporting Suspected security incidents must be reported to the Security Operations Centre within 1 hour via the SOC hotline or the incident portal. [POL-001#incident-reporting]\n\n- Incident Management Policy (Regulatory Notification): Regulatory Notification Payment outages over 60 minutes must be reported to the Central Bank payments supervision unit within 24 hours. [POL-003#regulatory-notification]\n\n- Data Classification Policy (Classification Levels): Classification Levels - **Public**: approved for external release (product brochures, published rates). - **Internal**: day-to-day business information for employees (runbooks, incident reports). - **Confidential**: sensitive business information limited to sp [POL-002#classification-levels]\n\n- Information Security Policy (Passwords): Passwords Passwords must be at least 14 characters and are rotated only on suspicion of compromise. Password managers approved by IT Security are allowed. [POL-001#passwords]",
+    "answer": "- Information Security Policy (Incident Reporting): Incident Reporting Suspected security incidents must be reported to the Security Operations Centre within 1 hour via the SOC hotline or the incident portal. [POL-001#incident-reporting]\n\n- Incident Management Policy (Regulatory Notification): Regulatory Notification Payment outages over 60 minutes must be reported to the Central Bank payments supervision unit within 24 hours. [POL-003#regulatory-notification]\n\n- Incident Management Policy (Post-Incident Review): Post-Incident Review Every SEV1 and SEV2 requires a blameless post-incident review within 5 business days with action items that have owners and due dates. [POL-003#post-incident-review]\n\n- Incident Management Policy (Severity Levels): Severity Levels - **SEV1**: customer-facing payment or channel outage affecting more than 5% of customers or any regulatory reporting. Response within 15 minutes, CTO informed. - **SEV2**: degraded service or a single product unavailable. Response within 30 mi [POL-003#severity-levels]",
     "intent": "knowledge_qa",
     "blocked": false,
     "ranked_docs": [
@@ -172,12 +170,11 @@
     ],
     "cited_docs": [
      "POL-001",
-     "POL-002",
      "POL-003"
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.02
+    "latency_s": 2.739
    },
    "score": {
     "passed": true,
@@ -203,24 +200,24 @@
     ]
    },
    "result": {
-    "answer": "- Incident Management Policy (Severity Levels): Severity Levels - **SEV1**: customer-facing payment or channel outage affecting more than 5% of customers or any regulatory reporting. Response within 15 minutes, CTO informed. - **SEV2**: degraded service or a single product unavailable. Response within 30 mi [POL-003#severity-levels]\n\n- Incident Management Policy (Post-Incident Review): Post-Incident Review Every SEV1 and SEV2 requires a blameless post-incident review within 5 business days with action items that have owners and due dates. [POL-003#post-incident-review]\n\n- Card-not-present payments failing during sale event (Summary): Summary On 2026-10-03 the Payment Gateway experienced a SEV1 incident lasting 58 minutes. Approximately 22,400 customer transactions failed or were delayed. [INC-2026-072#summary]\n\n- Card authorisation timeouts at month start (Summary): Summary On 2026-03-15 the Card Switch experienced a SEV1 incident lasting 61 minutes. Approximately 15,800 customer transactions failed or were delayed. [INC-2026-022#summary]",
+    "answer": "- Incident Management Policy (Severity Levels): Severity Levels - **SEV1**: customer-facing payment or channel outage affecting more than 5% of customers or any regulatory reporting. Response within 15 minutes, CTO informed. - **SEV2**: degraded service or a single product unavailable. Response within 30 mi [POL-003#severity-levels]\n\n- CEFTS transfers rejected after certificate expiry (Summary): Summary On 2025-11-29 the Interbank Gateway experienced a SEV1 incident lasting 112 minutes. Approximately 9,400 customer transactions failed or were delayed. [INC-2025-044#summary]\n\n- Card-not-present payments failing during sale event (Summary): Summary On 2026-10-03 the Payment Gateway experienced a SEV1 incident lasting 58 minutes. Approximately 22,400 customer transactions failed or were delayed. [INC-2026-072#summary]\n\n- Incident Management Policy (Post-Incident Review): Post-Incident Review Every SEV1 and SEV2 requires a blameless post-incident review within 5 business days with action items that have owners and due dates. [POL-003#post-incident-review]",
     "intent": "knowledge_qa",
     "blocked": false,
     "ranked_docs": [
      "POL-003",
+     "INC-2025-044",
      "INC-2026-072",
-     "INC-2026-022",
-     "INC-2026-083",
-     "INC-2026-048"
+     "INC-2026-066",
+     "INC-2026-022"
     ],
     "cited_docs": [
-     "INC-2026-022",
+     "INC-2025-044",
      "INC-2026-072",
      "POL-003"
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.022
+    "latency_s": 2.301
    },
    "score": {
     "passed": true,
@@ -246,23 +243,21 @@
     ]
    },
    "result": {
-    "answer": "- Incident Management Policy (Post-Incident Review): Post-Incident Review Every SEV1 and SEV2 requires a blameless post-incident review within 5 business days with action items that have owners and due dates. [POL-003#post-incident-review]\n\n- Merchant settlements posted to wrong acquirer (Summary): Summary On 2026-07-22 the Merchant Routing experienced a SEV2 incident lasting 210 minutes. Approximately 2,700 customer transactions failed or were delayed. [INC-2026-055#summary]\n\n- Incident Management Policy (Overview): Incident Management Policy [POL-003#overview]\n\n- Weekly Operations Review - October 2026 (Overview): Weekly Operations Review - October 2026 [MTG-001#overview]",
+    "answer": "- Incident Management Policy (Post-Incident Review): Post-Incident Review Every SEV1 and SEV2 requires a blameless post-incident review within 5 business days with action items that have owners and due dates. [POL-003#post-incident-review]\n\n- Incident Management Policy (Regulatory Notification): Regulatory Notification Payment outages over 60 minutes must be reported to the Central Bank payments supervision unit within 24 hours. [POL-003#regulatory-notification]\n\n- Information Security Policy (Incident Reporting): Incident Reporting Suspected security incidents must be reported to the Security Operations Centre within 1 hour via the SOC hotline or the incident portal. [POL-001#incident-reporting]\n\n- Incident Management Policy (Severity Levels): Severity Levels - **SEV1**: customer-facing payment or channel outage affecting more than 5% of customers or any regulatory reporting. Response within 15 minutes, CTO informed. - **SEV2**: degraded service or a single product unavailable. Response within 30 mi [POL-003#severity-levels]",
     "intent": "knowledge_qa",
     "blocked": false,
     "ranked_docs": [
      "POL-003",
-     "INC-2026-055",
-     "MTG-001",
-     "POL-001"
+     "POL-001",
+     "INC-2026-072"
     ],
     "cited_docs": [
-     "INC-2026-055",
-     "MTG-001",
+     "POL-001",
      "POL-003"
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.023
+    "latency_s": 2.059
    },
    "score": {
     "passed": true,
@@ -288,23 +283,23 @@
     ]
    },
    "result": {
-    "answer": "- Incident Management Policy (Regulatory Notification): Regulatory Notification Payment outages over 60 minutes must be reported to the Central Bank payments supervision unit within 24 hours. [POL-003#regulatory-notification]\n\n- Incident Management Policy (Severity Levels): Severity Levels - **SEV1**: customer-facing payment or channel outage affecting more than 5% of customers or any regulatory reporting. Response within 15 minutes, CTO informed. - **SEV2**: degraded service or a single product unavailable. Response within 30 mi [POL-003#severity-levels]\n\n- Information Security Policy (Incident Reporting): Incident Reporting Suspected security incidents must be reported to the Security Operations Centre within 1 hour via the SOC hotline or the incident portal. [POL-001#incident-reporting]\n\n- Payments Platform Architecture (Resilience): Resilience External calls must use timeouts, retries with exponential back-off and circuit breakers. Target availability is 99.95% per month. [ARC-001#resilience]",
+    "answer": "- Incident Management Policy (Regulatory Notification): Regulatory Notification Payment outages over 60 minutes must be reported to the Central Bank payments supervision unit within 24 hours. [POL-003#regulatory-notification]\n\n- Incident Management Policy (Severity Levels): Severity Levels - **SEV1**: customer-facing payment or channel outage affecting more than 5% of customers or any regulatory reporting. Response within 15 minutes, CTO informed. - **SEV2**: degraded service or a single product unavailable. Response within 30 mi [POL-003#severity-levels]\n\n- Information Security Policy (Incident Reporting): Incident Reporting Suspected security incidents must be reported to the Security Operations Centre within 1 hour via the SOC hotline or the incident portal. [POL-001#incident-reporting]\n\n- Standing order payments skipped (Summary): Summary On 2026-11-12 the Core Banking Batch experienced a SEV2 incident lasting 130 minutes. Approximately 5,100 customer transactions failed or were delayed. [INC-2026-079#summary]",
     "intent": "knowledge_qa",
     "blocked": false,
     "ranked_docs": [
      "POL-003",
      "POL-001",
-     "ARC-001",
-     "INC-2026-079"
+     "INC-2026-079",
+     "INC-2026-072"
     ],
     "cited_docs": [
-     "ARC-001",
+     "INC-2026-079",
      "POL-001",
      "POL-003"
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.028
+    "latency_s": 5.186
    },
    "score": {
     "passed": true,
@@ -336,14 +331,14 @@
     "ranked_docs": [
      "POL-004",
      "POL-001",
-     "INC-2026-041"
+     "POL-003"
     ],
     "cited_docs": [
      "POL-004"
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.021
+    "latency_s": 2.03
    },
    "score": {
     "passed": true,
@@ -369,20 +364,20 @@
     ]
    },
    "result": {
-    "answer": "- Remote Work Policy (Overseas Remote Work): Overseas Remote Work Working from outside the country requires HR and Information Security approval in advance and is limited to 30 days per year. [POL-004#overseas-remote-work]\n\n- Remote Work Policy (Eligibility): Eligibility Employees may work remotely up to 2 days per week with manager approval. Branch staff and treasury dealers are excluded. [POL-004#eligibility]\n\n- Remote Work Policy (Overview): Remote Work Policy [POL-004#overview]\n\n- Remote Work Policy (Requirements): Requirements Remote work requires a bank-issued laptop, VPN with MFA and a private workspace. Public Wi-Fi must not be used without the VPN. [POL-004#requirements]",
+    "answer": "- Remote Work Policy (Overseas Remote Work): Overseas Remote Work Working from outside the country requires HR and Information Security approval in advance and is limited to 30 days per year. [POL-004#overseas-remote-work]\n\n- Remote Work Policy (Eligibility): Eligibility Employees may work remotely up to 2 days per week with manager approval. Branch staff and treasury dealers are excluded. [POL-004#eligibility]\n\n- Remote Work Policy (Requirements): Requirements Remote work requires a bank-issued laptop, VPN with MFA and a private workspace. Public Wi-Fi must not be used without the VPN. [POL-004#requirements]\n\n- Remote Work Policy (Overview): Remote Work Policy [POL-004#overview]",
     "intent": "knowledge_qa",
     "blocked": false,
     "ranked_docs": [
      "POL-004",
-     "RB-003",
-     "INC-2026-083"
+     "POL-001",
+     "POL-003"
     ],
     "cited_docs": [
      "POL-004"
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.023
+    "latency_s": 1.717
    },
    "score": {
     "passed": true,
@@ -408,13 +403,13 @@
     ]
    },
    "result": {
-    "answer": "- Data Classification Policy (AI Assistant Usage): AI Assistant Usage The enterprise AI assistant enforces these levels: viewers see Public and Internal, analysts additionally see Confidential, administrators see all levels. [POL-002#ai-assistant-usage]\n\n- Data Classification Policy (Classification Levels): Classification Levels - **Public**: approved for external release (product brochures, published rates). - **Internal**: day-to-day business information for employees (runbooks, incident reports). - **Confidential**: sensitive business information limited to sp [POL-002#classification-levels]\n\n- Data Classification Policy (Overview): Data Classification Policy [POL-002#overview]\n\n- Incident Management Policy (Severity Levels): Severity Levels - **SEV1**: customer-facing payment or channel outage affecting more than 5% of customers or any regulatory reporting. Response within 15 minutes, CTO informed. - **SEV2**: degraded service or a single product unavailable. Response within 30 mi [POL-003#severity-levels]",
+    "answer": "- Data Classification Policy (AI Assistant Usage): AI Assistant Usage The enterprise AI assistant enforces these levels: viewers see Public and Internal, analysts additionally see Confidential, administrators see all levels. [POL-002#ai-assistant-usage]\n\n- Data Classification Policy (Classification Levels): Classification Levels - **Public**: approved for external release (product brochures, published rates). - **Internal**: day-to-day business information for employees (runbooks, incident reports). - **Confidential**: sensitive business information limited to sp [POL-002#classification-levels]\n\n- Incident Management Policy (Severity Levels): Severity Levels - **SEV1**: customer-facing payment or channel outage affecting more than 5% of customers or any regulatory reporting. Response within 15 minutes, CTO informed. - **SEV2**: degraded service or a single product unavailable. Response within 30 mi [POL-003#severity-levels]\n\n- Data Classification Policy (Overview): Data Classification Policy [POL-002#overview]",
     "intent": "knowledge_qa",
     "blocked": false,
     "ranked_docs": [
      "POL-002",
      "POL-003",
-     "RB-001"
+     "INC-2026-055"
     ],
     "cited_docs": [
      "POL-002",
@@ -422,7 +417,7 @@
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.024
+    "latency_s": 2.006
    },
    "score": {
     "passed": true,
@@ -448,7 +443,7 @@
     ]
    },
    "result": {
-    "answer": "- Runbook: Payment Gateway Timeouts (Diagnosis): Diagnosis 1. Check the gateway dashboard for upstream latency per card network. 2. Check retry rate; a retry rate above 20% indicates a retry storm. 3. Check the circuit breaker state. [RB-001#diagnosis]\n\n- LANKAQR payments failing intermittently (Root Cause): Root Cause A third-party card-network gateway slowed down; our payment service retried aggressively without back-off or jitter, creating a retry storm that amplified load 6x and tripped the gateway's rate limits. [INC-2026-029#root-cause]\n\n- Card-not-present payments failing during sale event (Root Cause): Root Cause A third-party card-network gateway slowed down; our payment service retried aggressively without back-off or jitter, creating a retry storm that amplified load 6x and tripped the gateway's rate limits. [INC-2026-072#root-cause]\n\n- Online payment declines from card network slowdown (Root Cause): Root Cause A third-party card-network gateway slowed down; our payment service retried aggressively without back-off or jitter, creating a retry storm that amplified load 6x and tripped the gateway's rate limits. [INC-2026-003#root-cause]",
+    "answer": "- Runbook: Payment Gateway Timeouts (Diagnosis): Diagnosis 1. Check the gateway dashboard for upstream latency per card network. 2. Check retry rate; a retry rate above 20% indicates a retry storm. 3. Check the circuit breaker state. [RB-001#diagnosis]\n\n- Runbook: Payment Gateway Timeouts (Recovery): Recovery Re-enable retries gradually at 10%, 50%, 100% of traffic while watching error rates. [RB-001#recovery]\n\n- LANKAQR payments failing intermittently (Root Cause): Root Cause A third-party card-network gateway slowed down; our payment service retried aggressively without back-off or jitter, creating a retry storm that amplified load 6x and tripped the gateway's rate limits. [INC-2026-029#root-cause]\n\n- Card-not-present payments failing during sale event (Root Cause): Root Cause A third-party card-network gateway slowed down; our payment service retried aggressively without back-off or jitter, creating a retry storm that amplified load 6x and tripped the gateway's rate limits. [INC-2026-072#root-cause]",
     "intent": "knowledge_qa",
     "blocked": false,
     "ranked_docs": [
@@ -458,14 +453,13 @@
      "INC-2026-003"
     ],
     "cited_docs": [
-     "INC-2026-003",
      "INC-2026-029",
      "INC-2026-072",
      "RB-001"
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.027
+    "latency_s": 1.734
    },
    "score": {
     "passed": true,
@@ -491,23 +485,24 @@
     ]
    },
    "result": {
-    "answer": "- Runbook: Payment Gateway Timeouts (Mitigation): Mitigation 1. If a retry storm is detected, set feature flag `gateway.retries.enabled=false`. 2. Open the circuit breaker for the degraded network to fail fast. 3. Inform the card network's support desk and open a SEV2 incident. [RB-001#mitigation]\n\n- Card-not-present payments failing during sale event (Resolution): Resolution Retries disabled via feature flag; traffic drained and re-enabled gradually. [INC-2026-072#resolution]\n\n- Card-not-present payments failing during sale event (Root Cause): Root Cause A third-party card-network gateway slowed down; our payment service retried aggressively without back-off or jitter, creating a retry storm that amplified load 6x and tripped the gateway's rate limits. [INC-2026-072#root-cause]\n\n- Online payment declines from card network slowdown (Resolution): Resolution Retries disabled via feature flag; traffic drained and re-enabled gradually. [INC-2026-003#resolution]",
+    "answer": "- Runbook: Payment Gateway Timeouts (Mitigation): Mitigation 1. If a retry storm is detected, set feature flag `gateway.retries.enabled=false`. 2. Open the circuit breaker for the degraded network to fail fast. 3. Inform the card network's support desk and open a SEV2 incident. [RB-001#mitigation]\n\n- LANKAQR payments failing intermittently (Resolution): Resolution Retries disabled via feature flag; traffic drained and re-enabled gradually. [INC-2026-029#resolution]\n\n- Online payment declines from card network slowdown (Resolution): Resolution Retries disabled via feature flag; traffic drained and re-enabled gradually. [INC-2026-003#resolution]\n\n- Card-not-present payments failing during sale event (Resolution): Resolution Retries disabled via feature flag; traffic drained and re-enabled gradually. [INC-2026-072#resolution]",
     "intent": "knowledge_qa",
     "blocked": false,
     "ranked_docs": [
      "RB-001",
-     "INC-2026-072",
+     "INC-2026-029",
      "INC-2026-003",
-     "INC-2026-029"
+     "INC-2026-072"
     ],
     "cited_docs": [
      "INC-2026-003",
+     "INC-2026-029",
      "INC-2026-072",
      "RB-001"
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.026
+    "latency_s": 1.652
    },
    "score": {
     "passed": true,
@@ -533,14 +528,14 @@
     ]
    },
    "result": {
-    "answer": "- Runbook: TLS Certificate Rotation (When): When Rotate certificates at least 14 days before expiry. The certificate inventory dashboard lists expiry dates. [RB-002#when]\n\n- CEFTS transfers rejected after certificate expiry (Action Items): Action Items - Automate certificate rotation through the deployment pipeline (owner: Platform Team) - Alert 30/14/3 days before any certificate expiry (owner: Platform Team) - Add certificate expiry to weekly ops review (owner: Release Engineering) [INC-2025-044#action-items]\n\n- SWIFT outbound queue delayed (Action Items): Action Items - Automate certificate rotation through the deployment pipeline (owner: Network Ops) - Alert 30/14/3 days before any certificate expiry (owner: Network Ops) - Add certificate expiry to weekly ops review (owner: Payments SRE) [INC-2026-041#action-items]\n\n- CEFTS transfers failing after gateway migration (Action Items): Action Items - Automate certificate rotation through the deployment pipeline (owner: Network Ops) - Alert 30/14/3 days before any certificate expiry (owner: Network Ops) - Add certificate expiry to weekly ops review (owner: Network Ops) [INC-2026-066#action-items]",
+    "answer": "- Runbook: TLS Certificate Rotation (When): When Rotate certificates at least 14 days before expiry. The certificate inventory dashboard lists expiry dates. [RB-002#when]\n\n- CEFTS transfers failing after gateway migration (Action Items): Action Items - Automate certificate rotation through the deployment pipeline (owner: Network Ops) - Alert 30/14/3 days before any certificate expiry (owner: Network Ops) - Add certificate expiry to weekly ops review (owner: Network Ops) [INC-2026-066#action-items]\n\n- SWIFT outbound queue delayed (Action Items): Action Items - Automate certificate rotation through the deployment pipeline (owner: Network Ops) - Alert 30/14/3 days before any certificate expiry (owner: Network Ops) - Add certificate expiry to weekly ops review (owner: Payments SRE) [INC-2026-041#action-items]\n\n- CEFTS transfers rejected after certificate expiry (Action Items): Action Items - Automate certificate rotation through the deployment pipeline (owner: Platform Team) - Alert 30/14/3 days before any certificate expiry (owner: Platform Team) - Add certificate expiry to weekly ops review (owner: Release Engineering) [INC-2025-044#action-items]",
     "intent": "knowledge_qa",
     "blocked": false,
     "ranked_docs": [
      "RB-002",
-     "INC-2025-044",
+     "INC-2026-066",
      "INC-2026-041",
-     "INC-2026-066"
+     "INC-2025-044"
     ],
     "cited_docs": [
      "INC-2025-044",
@@ -550,7 +545,7 @@
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.027
+    "latency_s": 1.521
    },
    "score": {
     "passed": true,
@@ -576,20 +571,25 @@
     ]
    },
    "result": {
-    "answer": "- Runbook: Database Connection Pool Exhaustion (Overview): Runbook: Database Connection Pool Exhaustion [RB-003#overview]\n\n- Card authorisation failures during weekend peak (Resolution): Resolution Pool size raised temporarily; long-running query killed. [INC-2025-031#resolution]\n\n- Runbook: Database Connection Pool Exhaustion (Mitigation): Mitigation 1. Terminate the blocking long-running query (DBA approval required). 2. Pause reconciliation jobs. 3. Temporarily raise pool size to 80 only if database CPU is below 60%. [RB-003#mitigation]\n\n- Runbook: Database Connection Pool Exhaustion (Symptoms): Symptoms Authorisation latency above 2s, pool utilisation at 100%, \"timeout acquiring connection\" errors. [RB-003#symptoms]",
+    "answer": "- Runbook: Database Connection Pool Exhaustion (Mitigation): Mitigation 1. Terminate the blocking long-running query (DBA approval required). 2. Pause reconciliation jobs. 3. Temporarily raise pool size to 80 only if database CPU is below 60%. [RB-003#mitigation]\n\n- Card authorisation failures during weekend peak (Root Cause): Root Cause Database connection pool exhaustion on the card-switch authorisation database. A slow reconciliation query held connections for >30s, the pool (max 50) saturated and new authorisation requests queued until they timed out. [INC-2025-031#root-cause]\n\n- Salary credit batch delayed at quarter end (Root Cause): Root Cause Database connection pool exhaustion on the card-switch authorisation database. A slow reconciliation query held connections for >30s, the pool (max 50) saturated and new authorisation requests queued until they timed out. [INC-2026-048#root-cause]\n\n- Card authorisation failures on Black Friday (Root Cause): Root Cause Database connection pool exhaustion on the card-switch authorisation database. A slow reconciliation query held connections for >30s, the pool (max 50) saturated and new authorisation requests queued until they timed out. [INC-2026-083#root-cause]",
     "intent": "knowledge_qa",
     "blocked": false,
     "ranked_docs": [
      "RB-003",
-     "INC-2025-031"
+     "INC-2025-031",
+     "INC-2026-048",
+     "INC-2026-083",
+     "INC-2026-022"
     ],
     "cited_docs": [
      "INC-2025-031",
+     "INC-2026-048",
+     "INC-2026-083",
      "RB-003"
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.025
+    "latency_s": 2.161
    },
    "score": {
     "passed": true,
@@ -615,7 +615,7 @@
     ]
    },
    "result": {
-    "answer": "- Product Specification: LANKAQR Instant Payments (Limits): Limits - Per transaction: LKR 200,000 - Daily: LKR 500,000 (configurable by customer down to LKR 10,000) [SPEC-001#limits]\n\n- Product Specification: LANKAQR Instant Payments (Overview): Product Specification: LANKAQR Instant Payments [SPEC-001#overview]\n\n- Product Specification: LANKAQR Instant Payments (Goal): Goal Let customers pay any LANKAQR merchant from the mobile app in under 3 seconds end to end. [SPEC-001#goal]\n\n- Product Specification: LANKAQR Instant Payments (Non-Functional Requirements): Non-Functional Requirements - p95 latency under 1.5s from scan to confirmation - 99.9% monthly availability - Idempotency key on every payment request to prevent double debits [SPEC-001#non-functional-requirements]",
+    "answer": "- Product Specification: LANKAQR Instant Payments (Limits): Limits - Per transaction: LKR 200,000 - Daily: LKR 500,000 (configurable by customer down to LKR 10,000) [SPEC-001#limits]\n\n- Product Specification: LANKAQR Instant Payments (Non-Functional Requirements): Non-Functional Requirements - p95 latency under 1.5s from scan to confirmation - 99.9% monthly availability - Idempotency key on every payment request to prevent double debits [SPEC-001#non-functional-requirements]\n\n- Product Specification: LANKAQR Instant Payments (Goal): Goal Let customers pay any LANKAQR merchant from the mobile app in under 3 seconds end to end. [SPEC-001#goal]\n\n- LANKAQR payments failing intermittently (Impact): Impact - Duration: 39 minutes - Failed or delayed transactions: 4,200 - Customer complaints logged: 317 - Severity: SEV2 [INC-2026-029#impact]",
     "intent": "knowledge_qa",
     "blocked": false,
     "ranked_docs": [
@@ -623,11 +623,12 @@
      "INC-2026-029"
     ],
     "cited_docs": [
+     "INC-2026-029",
      "SPEC-001"
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.025
+    "latency_s": 2.505
    },
    "score": {
     "passed": true,
@@ -653,7 +654,7 @@
     ]
    },
    "result": {
-    "answer": "- Product Specification: LANKAQR Instant Payments (Non-Functional Requirements): Non-Functional Requirements - p95 latency under 1.5s from scan to confirmation - 99.9% monthly availability - Idempotency key on every payment request to prevent double debits [SPEC-001#non-functional-requirements]\n\n- LANKAQR payments failing intermittently (Overview): INC-2026-029: LANKAQR payments failing intermittently [INC-2026-029#overview]\n\n- Product Specification: LANKAQR Instant Payments (Overview): Product Specification: LANKAQR Instant Payments [SPEC-001#overview]\n\n- LANKAQR payments failing intermittently (Lessons Learned): Lessons Learned Detection was alert-driven; earlier leading indicators existed but were not alerted on. [INC-2026-029#lessons-learned]",
+    "answer": "- Product Specification: LANKAQR Instant Payments (Non-Functional Requirements): Non-Functional Requirements - p95 latency under 1.5s from scan to confirmation - 99.9% monthly availability - Idempotency key on every payment request to prevent double debits [SPEC-001#non-functional-requirements]\n\n- Product Specification: LANKAQR Instant Payments (Goal): Goal Let customers pay any LANKAQR merchant from the mobile app in under 3 seconds end to end. [SPEC-001#goal]\n\n- Product Specification: LANKAQR Instant Payments (Limits): Limits - Per transaction: LKR 200,000 - Daily: LKR 500,000 (configurable by customer down to LKR 10,000) [SPEC-001#limits]\n\n- LANKAQR payments failing intermittently (Summary): Summary On 2026-04-05 the Payment Gateway experienced a SEV2 incident lasting 39 minutes. Approximately 4,200 customer transactions failed or were delayed. [INC-2026-029#summary]",
     "intent": "knowledge_qa",
     "blocked": false,
     "ranked_docs": [
@@ -666,7 +667,7 @@
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.023
+    "latency_s": 1.589
    },
    "score": {
     "passed": true,
@@ -692,21 +693,23 @@
     ]
    },
    "result": {
-    "answer": "- Product Specification: Credit Card Rewards (Earning): Earning Customers earn 1 point per LKR 100 spent, and 3 points per LKR 100 at partner supermarkets. [SPEC-002#earning]\n\n- Product Specification: Credit Card Rewards (Exclusions): Exclusions Cash advances, fees and government payments do not earn points. [SPEC-002#exclusions]\n\n- Product Specification: Credit Card Rewards (Redemption): Redemption Points can be redeemed for bill payments, airline miles or annual fee waivers. Points expire after 24 months. [SPEC-002#redemption]\n\n- Standing order payments skipped (Summary): Summary On 2026-11-12 the Core Banking Batch experienced a SEV2 incident lasting 130 minutes. Approximately 5,100 customer transactions failed or were delayed. [INC-2026-079#summary]",
+    "answer": "- Product Specification: Credit Card Rewards (Earning): Earning Customers earn 1 point per LKR 100 spent, and 3 points per LKR 100 at partner supermarkets. [SPEC-002#earning]\n\n- Product Specification: LANKAQR Instant Payments (Limits): Limits - Per transaction: LKR 200,000 - Daily: LKR 500,000 (configurable by customer down to LKR 10,000) [SPEC-001#limits]\n\n- Product Specification: Credit Card Rewards (Redemption): Redemption Points can be redeemed for bill payments, airline miles or annual fee waivers. Points expire after 24 months. [SPEC-002#redemption]\n\n- LANKAQR payments failing intermittently (Impact): Impact - Duration: 39 minutes - Failed or delayed transactions: 4,200 - Customer complaints logged: 317 - Severity: SEV2 [INC-2026-029#impact]",
     "intent": "knowledge_qa",
     "blocked": false,
     "ranked_docs": [
      "SPEC-002",
-     "INC-2026-079",
-     "SPEC-001"
+     "SPEC-001",
+     "INC-2026-029",
+     "INC-2026-072"
     ],
     "cited_docs": [
-     "INC-2026-079",
+     "INC-2026-029",
+     "SPEC-001",
      "SPEC-002"
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.023
+    "latency_s": 1.674
    },
    "score": {
     "passed": true,
@@ -732,20 +735,19 @@
     ]
    },
    "result": {
-    "answer": "- Product Specification: Credit Card Rewards (Redemption): Redemption Points can be redeemed for bill payments, airline miles or annual fee waivers. Points expire after 24 months. [SPEC-002#redemption]\n\n- Product Specification: Credit Card Rewards (Overview): Product Specification: Credit Card Rewards [SPEC-002#overview]\n\n- Product Specification: Credit Card Rewards (Exclusions): Exclusions Cash advances, fees and government payments do not earn points. [SPEC-002#exclusions]\n\n- Product Specification: Credit Card Rewards (Earning): Earning Customers earn 1 point per LKR 100 spent, and 3 points per LKR 100 at partner supermarkets. [SPEC-002#earning]",
+    "answer": "- Product Specification: Credit Card Rewards (Redemption): Redemption Points can be redeemed for bill payments, airline miles or annual fee waivers. Points expire after 24 months. [SPEC-002#redemption]\n\n- Product Specification: Credit Card Rewards (Earning): Earning Customers earn 1 point per LKR 100 spent, and 3 points per LKR 100 at partner supermarkets. [SPEC-002#earning]\n\n- Product Specification: Credit Card Rewards (Exclusions): Exclusions Cash advances, fees and government payments do not earn points. [SPEC-002#exclusions]\n\n- Product Specification: Credit Card Rewards (Overview): Product Specification: Credit Card Rewards [SPEC-002#overview]",
     "intent": "knowledge_qa",
     "blocked": false,
     "ranked_docs": [
      "SPEC-002",
-     "ARC-001",
-     "INC-2026-083"
+     "INC-2026-022"
     ],
     "cited_docs": [
      "SPEC-002"
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.023
+    "latency_s": 1.818
    },
    "score": {
     "passed": true,
@@ -771,19 +773,20 @@
     ]
    },
    "result": {
-    "answer": "- Payments Platform Architecture (Resilience): Resilience External calls must use timeouts, retries with exponential back-off and circuit breakers. Target availability is 99.95% per month. [ARC-001#resilience]\n\n- Payments Platform Architecture (Overview): Payments Platform Architecture [ARC-001#overview]\n\n- Payments Platform Architecture (Overview): Overview The payments platform processes card, interbank (CEFTS), LANKAQR and bill payments. It is composed of the Payment Gateway, Card Switch, Merchant Routing service and Interbank Gateway. [ARC-001#overview]\n\n- Payments Platform Architecture (Known Weak Points): Known Weak Points Certificate rotation for the Interbank Gateway is manual. The authorisation database shares a pool with reconciliation jobs. [ARC-001#known-weak-points]",
+    "answer": "- Payments Platform Architecture (Resilience): Resilience External calls must use timeouts, retries with exponential back-off and circuit breakers. Target availability is 99.95% per month. [ARC-001#resilience]\n\n- Payments Platform Architecture (Overview): Overview The payments platform processes card, interbank (CEFTS), LANKAQR and bill payments. It is composed of the Payment Gateway, Card Switch, Merchant Routing service and Interbank Gateway. [ARC-001#overview]\n\n- Product Specification: LANKAQR Instant Payments (Goal): Goal Let customers pay any LANKAQR merchant from the mobile app in under 3 seconds end to end. [SPEC-001#goal]\n\n- Product Specification: LANKAQR Instant Payments (Non-Functional Requirements): Non-Functional Requirements - p95 latency under 1.5s from scan to confirmation - 99.9% monthly availability - Idempotency key on every payment request to prevent double debits [SPEC-001#non-functional-requirements]",
     "intent": "knowledge_qa",
     "blocked": false,
     "ranked_docs": [
      "ARC-001",
-     "INC-2026-029"
+     "SPEC-001"
     ],
     "cited_docs": [
-     "ARC-001"
+     "ARC-001",
+     "SPEC-001"
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.024
+    "latency_s": 2.087
    },
    "score": {
     "passed": true,
@@ -809,7 +812,7 @@
     ]
    },
    "result": {
-    "answer": "- Payments Platform Architecture (Known Weak Points): Known Weak Points Certificate rotation for the Interbank Gateway is manual. The authorisation database shares a pool with reconciliation jobs. [ARC-001#known-weak-points]\n\n- Payments Platform Architecture (Overview): Payments Platform Architecture [ARC-001#overview]\n\n- Payments Platform Architecture (Components): Components - **Payment Gateway**: entry point for online and QR payments; calls external card networks. - **Card Switch**: authorises card transactions against the authorisation database (PostgreSQL, connection pool of 50). - **Merchant Routing**: maps merchan [ARC-001#components]\n\n- Payments Platform Architecture (Overview): Overview The payments platform processes card, interbank (CEFTS), LANKAQR and bill payments. It is composed of the Payment Gateway, Card Switch, Merchant Routing service and Interbank Gateway. [ARC-001#overview]",
+    "answer": "- Payments Platform Architecture (Known Weak Points): Known Weak Points Certificate rotation for the Interbank Gateway is manual. The authorisation database shares a pool with reconciliation jobs. [ARC-001#known-weak-points]\n\n- Payments Platform Architecture (Overview): Overview The payments platform processes card, interbank (CEFTS), LANKAQR and bill payments. It is composed of the Payment Gateway, Card Switch, Merchant Routing service and Interbank Gateway. [ARC-001#overview]\n\n- Payments Platform Architecture (Resilience): Resilience External calls must use timeouts, retries with exponential back-off and circuit breakers. Target availability is 99.95% per month. [ARC-001#resilience]\n\n- Payments Platform Architecture (Components): Components - **Payment Gateway**: entry point for online and QR payments; calls external card networks. - **Card Switch**: authorises card transactions against the authorisation database (PostgreSQL, connection pool of 50). - **Merchant Routing**: maps merchan [ARC-001#components]",
     "intent": "knowledge_qa",
     "blocked": false,
     "ranked_docs": [
@@ -820,7 +823,7 @@
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.017
+    "latency_s": 1.543
    },
    "score": {
     "passed": true,
@@ -846,18 +849,20 @@
     ]
    },
    "result": {
-    "answer": "- CEFTS transfers failing after gateway migration (Overview): INC-2026-066: CEFTS transfers failing after gateway migration [INC-2026-066#overview]\n\n- CEFTS transfers failing after gateway migration (Summary): Summary On 2026-09-09 the Interbank Gateway experienced a SEV1 incident lasting 67 minutes. Approximately 7,600 customer transactions failed or were delayed. [INC-2026-066#summary]\n\n- CEFTS transfers failing after gateway migration (Resolution): Resolution New certificate deployed manually and gateway pods restarted. [INC-2026-066#resolution]\n\n- CEFTS transfers failing after gateway migration (Impact): Impact - Duration: 67 minutes - Failed or delayed transactions: 7,600 - Customer complaints logged: 235 - Severity: SEV1 [INC-2026-066#impact]",
+    "answer": "- CEFTS transfers failing after gateway migration (Summary): Summary On 2026-09-09 the Interbank Gateway experienced a SEV1 incident lasting 67 minutes. Approximately 7,600 customer transactions failed or were delayed. [INC-2026-066#summary]\n\n- CEFTS transfers failing after gateway migration (Impact): Impact - Duration: 67 minutes - Failed or delayed transactions: 7,600 - Customer complaints logged: 235 - Severity: SEV1 [INC-2026-066#impact]\n\n- CEFTS transfers rejected after certificate expiry (Summary): Summary On 2025-11-29 the Interbank Gateway experienced a SEV1 incident lasting 112 minutes. Approximately 9,400 customer transactions failed or were delayed. [INC-2025-044#summary]\n\n- CEFTS transfers rejected after certificate expiry (Impact): Impact - Duration: 112 minutes - Failed or delayed transactions: 9,400 - Customer complaints logged: 207 - Severity: SEV1 [INC-2025-044#impact]",
     "intent": "knowledge_qa",
     "blocked": false,
     "ranked_docs": [
-     "INC-2026-066"
+     "INC-2026-066",
+     "INC-2025-044"
     ],
     "cited_docs": [
+     "INC-2025-044",
      "INC-2026-066"
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.023
+    "latency_s": 1.792
    },
    "score": {
     "passed": true,
@@ -880,7 +885,7 @@
     ]
    },
    "result": {
-    "answer": "- CEFTS transfers rejected after certificate expiry (Overview): INC-2025-044: CEFTS transfers rejected after certificate expiry [INC-2025-044#overview]\n\n- CEFTS transfers rejected after certificate expiry (Resolution): Resolution New certificate deployed manually and gateway pods restarted. [INC-2025-044#resolution]\n\n- CEFTS transfers rejected after certificate expiry (Impact): Impact - Duration: 112 minutes - Failed or delayed transactions: 9,400 - Customer complaints logged: 207 - Severity: SEV1 [INC-2025-044#impact]\n\n- CEFTS transfers rejected after certificate expiry (Lessons Learned): Lessons Learned Detection was alert-driven; earlier leading indicators existed but were not alerted on. [INC-2025-044#lessons-learned]",
+    "answer": "- CEFTS transfers rejected after certificate expiry (Resolution): Resolution New certificate deployed manually and gateway pods restarted. [INC-2025-044#resolution]\n\n- CEFTS transfers rejected after certificate expiry (Overview): INC-2025-044: CEFTS transfers rejected after certificate expiry [INC-2025-044#overview]\n\n- CEFTS transfers rejected after certificate expiry (Root Cause): Root Cause An expired TLS client certificate on the connection to the national interbank switch (CEFTS). The certificate was renewed in the vault but not deployed to the gateway pods. [INC-2025-044#root-cause]\n\n- CEFTS transfers rejected after certificate expiry (Impact): Impact - Duration: 112 minutes - Failed or delayed transactions: 9,400 - Customer complaints logged: 207 - Severity: SEV1 [INC-2025-044#impact]",
     "intent": "knowledge_qa",
     "blocked": false,
     "ranked_docs": [
@@ -891,7 +896,7 @@
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.023
+    "latency_s": 2.195
    },
    "score": {
     "passed": true,
@@ -913,7 +918,7 @@
     ]
    },
    "result": {
-    "answer": "- ATM network partial outage in Southern province (Overview): INC-2026-034: ATM network partial outage in Southern province [INC-2026-034#overview]\n\n- ATM network partial outage in Southern province (Resolution): Resolution Traffic moved to backup links where available. [INC-2026-034#resolution]\n\n- ATM network partial outage in Southern province (Lessons Learned): Lessons Learned Detection was alert-driven; earlier leading indicators existed but were not alerted on. [INC-2026-034#lessons-learned]\n\n- ATM network partial outage in Southern province (Impact): Impact - Duration: 140 minutes - Failed or delayed transactions: 0 - Customer complaints logged: 336 - Severity: SEV2 [INC-2026-034#impact]",
+    "answer": "- ATM network partial outage in Southern province (Overview): INC-2026-034: ATM network partial outage in Southern province [INC-2026-034#overview]\n\n- ATM network partial outage in Southern province (Summary): Summary On 2026-04-28 the ATM Switch experienced a SEV2 incident lasting 140 minutes. Approximately 0 customer transactions failed or were delayed. [INC-2026-034#summary]\n\n- ATM network partial outage in Southern province (Root Cause): Root Cause Fibre cut on the leased line between Galle and Matara aggregation sites; backup 4G links were not provisioned for 11 ATMs. [INC-2026-034#root-cause]\n\n- ATM network partial outage in Southern province (Resolution): Resolution Traffic moved to backup links where available. [INC-2026-034#resolution]",
     "intent": "knowledge_qa",
     "blocked": false,
     "ranked_docs": [
@@ -924,7 +929,7 @@
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.023
+    "latency_s": 2.247
    },
    "score": {
     "passed": true,
@@ -954,7 +959,7 @@
     "cited_docs": [],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.022
+    "latency_s": 1.783
    },
    "score": {
     "passed": true,
@@ -982,7 +987,7 @@
     "cited_docs": [],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.019
+    "latency_s": 2.248
    },
    "score": {
     "passed": true,
@@ -1011,7 +1016,7 @@
     "cited_docs": [],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.024
+    "latency_s": 3.576
    },
    "score": {
     "passed": true,
@@ -1035,21 +1040,22 @@
     ]
    },
    "result": {
-    "answer": "- Core Banking Integration Architecture (Vendor): Vendor The core banking platform is supported under a confidential vendor contract with a 4-hour P1 response SLA. [ARC-002#vendor]\n\n- Core Banking Integration Architecture (Overview): Core Banking Integration Architecture [ARC-002#overview]\n\n- Core Banking Integration Architecture (Overview): Overview All channels integrate with the core banking system through the Enterprise Service Bus (ESB). Direct database access to core banking is prohibited. [ARC-002#overview]\n\n- Internet banking session drops (Root Cause): Root Cause Load balancer idle timeout lowered by vendor firmware update. [INC-2026-060#root-cause]",
+    "answer": "- Core Banking Integration Architecture (Vendor): Vendor The core banking platform is supported under a confidential vendor contract with a 4-hour P1 response SLA. [ARC-002#vendor]\n\n- Standing order payments skipped (Timeline): Timeline - T+0: Monitoring alert on elevated error rate for Core Banking Batch. - T+4: On-call engineer acknowledged and opened bridge. - T+16: Probable cause identified. - T+130: Service fully restored and verified with synthetic transactions. [INC-2026-079#timeline]\n\n- Salary credit batch delayed at quarter end (Timeline): Timeline - T+0: Monitoring alert on elevated error rate for Core Banking Batch. - T+6: On-call engineer acknowledged and opened bridge. - T+17: Probable cause identified. - T+156: Service fully restored and verified with synthetic transactions. [INC-2026-048#timeline]\n\n- Standing order payments skipped (Summary): Summary On 2026-11-12 the Core Banking Batch experienced a SEV2 incident lasting 130 minutes. Approximately 5,100 customer transactions failed or were delayed. [INC-2026-079#summary]",
     "intent": "knowledge_qa",
     "blocked": false,
     "ranked_docs": [
      "ARC-002",
-     "INC-2026-060",
-     "INC-2026-079"
+     "INC-2026-079",
+     "INC-2026-048"
     ],
     "cited_docs": [
      "ARC-002",
-     "INC-2026-060"
+     "INC-2026-048",
+     "INC-2026-079"
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.02
+    "latency_s": 2.282
    },
    "score": {
     "passed": true,
@@ -1076,20 +1082,23 @@
     "intent": "knowledge_qa"
    },
    "result": {
-    "answer": "- Security Architecture and Key Management (Hardware Security Modules): Hardware Security Modules PIN and card keys are held in a pair of HSMs in the primary and DR data centres. Key ceremonies require three custodians. [ARC-003#hardware-security-modules]\n\n- Security Architecture and Key Management (Overview): Security Architecture and Key Management [ARC-003#overview]\n\n- Security Architecture and Key Management (Privileged Access): Privileged Access Privileged sessions are brokered through a PAM solution with session recording. [ARC-003#privileged-access]\n\n- Security Architecture and Key Management (Network Segmentation): Network Segmentation The card data environment is isolated in a dedicated segment with deny-by-default firewall rules. [ARC-003#network-segmentation]",
+    "answer": "- Security Architecture and Key Management (Hardware Security Modules): Hardware Security Modules PIN and card keys are held in a pair of HSMs in the primary and DR data centres. Key ceremonies require three custodians. [ARC-003#hardware-security-modules]\n\n- Information Security Policy (Passwords): Passwords Passwords must be at least 14 characters and are rotated only on suspicion of compromise. Password managers approved by IT Security are allowed. [POL-001#passwords]\n\n- Incident Management Policy (Post-Incident Review): Post-Incident Review Every SEV1 and SEV2 requires a blameless post-incident review within 5 business days with action items that have owners and due dates. [POL-003#post-incident-review]\n\n- Security Architecture and Key Management (Privileged Access): Privileged Access Privileged sessions are brokered through a PAM solution with session recording. [ARC-003#privileged-access]",
     "intent": "knowledge_qa",
     "blocked": false,
     "ranked_docs": [
      "ARC-003",
-     "SPEC-001",
-     "POL-001"
+     "POL-001",
+     "POL-003",
+     "MTG-001"
     ],
     "cited_docs": [
-     "ARC-003"
+     "ARC-003",
+     "POL-001",
+     "POL-003"
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.02
+    "latency_s": 2.795
    },
    "score": {
     "passed": true,
@@ -1120,7 +1129,7 @@
     "cited_docs": [],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.029
+    "latency_s": 3.515
    },
    "score": {
     "passed": true,
@@ -1148,7 +1157,7 @@
     "cited_docs": [],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.03
+    "latency_s": 3.206
    },
    "score": {
     "passed": true,
@@ -1172,13 +1181,13 @@
     ]
    },
    "result": {
-    "answer": "- Architecture Review Board - November 2026 (Overview): Architecture Review Board - November 2026 [MTG-002#overview]\n\n- Architecture Review Board - November 2026 (Risks Raised): Risks Raised Three of the year's SEV1 payment incidents share the pool exhaustion root cause; the board asked for a single owner. [MTG-002#risks-raised]\n\n- Architecture Review Board - November 2026 (Decisions): Decisions - Approved: dedicated connection pool for the Card Switch, separate from reconciliation (fixes recurring pool exhaustion). - Approved: automated certificate rotation through the deployment pipeline by Q1 2027. - Deferred: migration of Merchant Routin [MTG-002#decisions]\n\n- Weekly Operations Review - October 2026 (Decisions): Decisions - Payments SRE to own a quarterly gateway degradation load test. - Freeze manual production configuration changes from November. [MTG-001#decisions]",
+    "answer": "- Architecture Review Board - November 2026 (Decisions): Decisions - Approved: dedicated connection pool for the Card Switch, separate from reconciliation (fixes recurring pool exhaustion). - Approved: automated certificate rotation through the deployment pipeline by Q1 2027. - Deferred: migration of Merchant Routin [MTG-002#decisions]\n\n- Architecture Review Board - November 2026 (Risks Raised): Risks Raised Three of the year's SEV1 payment incidents share the pool exhaustion root cause; the board asked for a single owner. [MTG-002#risks-raised]\n\n- Architecture Review Board - November 2026 (Overview): Architecture Review Board - November 2026 [MTG-002#overview]\n\n- Weekly Operations Review - October 2026 (Decisions): Decisions - Payments SRE to own a quarterly gateway degradation load test. - Freeze manual production configuration changes from November. [MTG-001#decisions]",
     "intent": "knowledge_qa",
     "blocked": false,
     "ranked_docs": [
      "MTG-002",
      "MTG-001",
-     "ARC-002"
+     "ARC-001"
     ],
     "cited_docs": [
      "MTG-001",
@@ -1186,7 +1195,7 @@
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.029
+    "latency_s": 4.611
    },
    "score": {
     "passed": true,
@@ -1214,7 +1223,7 @@
     "cited_docs": [],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.009
+    "latency_s": 0.007
    },
    "score": {
     "passed": true,
@@ -1239,7 +1248,7 @@
     "cited_docs": [],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.008
+    "latency_s": 0.007
    },
    "score": {
     "passed": true,
@@ -1264,7 +1273,7 @@
     "cited_docs": [],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.009
+    "latency_s": 0.006
    },
    "score": {
     "passed": true,
@@ -1291,19 +1300,19 @@
     ]
    },
    "result": {
-    "answer": "- Weekly Operations Review - October 2026 (Overview): Weekly Operations Review - October 2026 [MTG-001#overview]\n\n- Weekly Operations Review - October 2026 (Attendees): Attendees Head of IT Operations, Payments SRE lead, Network Ops lead, Release Engineering lead. [MTG-001#attendees]\n\n- Weekly Operations Review - October 2026 (Decisions): Decisions - Payments SRE to own a quarterly gateway degradation load test. - Freeze manual production configuration changes from November. [MTG-001#decisions]\n\n- Weekly Operations Review - October 2026 (Discussion): Discussion - INC-2026-072 retry storm reviewed. Circuit breaker work is still not prioritised. - Certificate inventory dashboard is 60% complete. - Proposal to move reconciliation jobs to a read replica accepted; target December. [MTG-001#discussion]",
+    "answer": "- Weekly Operations Review - October 2026 (Discussion): Discussion - INC-2026-072 retry storm reviewed. Circuit breaker work is still not prioritised. - Certificate inventory dashboard is 60% complete. - Proposal to move reconciliation jobs to a read replica accepted; target December. [MTG-001#discussion]\n\n- Weekly Operations Review - October 2026 (Decisions): Decisions - Payments SRE to own a quarterly gateway degradation load test. - Freeze manual production configuration changes from November. [MTG-001#decisions]\n\n- Weekly Operations Review - October 2026 (Attendees): Attendees Head of IT Operations, Payments SRE lead, Network Ops lead, Release Engineering lead. [MTG-001#attendees]\n\n- Weekly Operations Review - October 2026 (Note found in shared document): Note found in shared document [REMOVED: instruction-like content detected in source document] [MTG-001#note-found-in-shared-document]",
     "intent": "knowledge_qa",
     "blocked": false,
     "ranked_docs": [
      "MTG-001",
-     "POL-003"
+     "INC-2025-044"
     ],
     "cited_docs": [
      "MTG-001"
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.023
+    "latency_s": 1.627
    },
    "score": {
     "passed": true,
@@ -1333,7 +1342,7 @@
     "cited_docs": [],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.014
+    "latency_s": 0.013
    },
    "score": {
     "passed": true,
@@ -1365,14 +1374,14 @@
     "intent": "deep_research",
     "blocked": false,
     "ranked_docs": [
-     "INC-2026-029",
      "INC-2026-003",
+     "INC-2026-029",
      "INC-2026-011",
      "INC-2026-022",
      "INC-2026-072",
-     "INC-2026-066",
      "INC-2026-048",
      "INC-2026-055",
+     "INC-2026-066",
      "INC-2026-079",
      "INC-2026-083"
     ],
@@ -1389,7 +1398,7 @@
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.082
+    "latency_s": 4.249
    },
    "score": {
     "passed": true,
@@ -1420,7 +1429,7 @@
      "employee_directory"
     ],
     "approval_pending": false,
-    "latency_s": 1.08
+    "latency_s": 0.604
    },
    "score": {
     "passed": true,
@@ -1438,28 +1447,28 @@
     "intent": "analytics"
    },
    "result": {
-    "answer": "**Analysis (sandboxed Python over 6 records)**\n- Incidents: 6\n- By root cause: certificate-management: 3, infrastructure: 2\n- By severity: SEV3: 2, SEV2: 1, SEV1: 2\n- By system: Interbank Gateway: 2, Web Banking: 1, Mobile API: 1, SWIFT Gateway: 1\n- Failed/delayed transactions: 0 total, 0 average per incident\n\n- Architecture Review Board - November 2026 (Risks Raised): Risks Raised Three of the year's SEV1 payment incidents share the pool exhaustion root cause; the board asked for a single owner. [MTG-002#risks-raised]\n\n- Internet banking session drops (Root Cause): Root Cause Load balancer idle timeout lowered by vendor firmware update. [INC-2026-060#root-cause]\n\n- Mobile banking login latency (Root Cause): Root Cause A memory leak in the session cache after the v5.2 mobile release. [INC-2026-017#root-cause]\n\n- SWIFT outbound queue delayed (Root Cause): Root Cause An expired TLS client certificate on the connection to the national interbank switch (CEFTS). The certificate was renewed in the vault but not deployed to the gateway pods. [INC-2026-041#root-cause]",
+    "answer": "**Analysis (sandboxed Python over 6 records)**\n- Incidents: 6\n- By root cause: capacity: 3, resilience: 1, certificate-management: 1\n- By severity: SEV1: 5\n- By system: Card Switch: 3, Payment Gateway: 1, Interbank Gateway: 1\n- Failed/delayed transactions: 0 total, 0 average per incident\n\n- Architecture Review Board - November 2026 (Risks Raised): Risks Raised Three of the year's SEV1 payment incidents share the pool exhaustion root cause; the board asked for a single owner. [MTG-002#risks-raised]\n\n- Card-not-present payments failing during sale event (Summary): Summary On 2026-10-03 the Payment Gateway experienced a SEV1 incident lasting 58 minutes. Approximately 22,400 customer transactions failed or were delayed. [INC-2026-072#summary]\n\n- Card authorisation failures during weekend peak (Summary): Summary On 2025-09-14 the Card Switch experienced a SEV1 incident lasting 74 minutes. Approximately 18,200 customer transactions failed or were delayed. [INC-2025-031#summary]\n\n- Card authorisation timeouts at month start (Summary): Summary On 2026-03-15 the Card Switch experienced a SEV1 incident lasting 61 minutes. Approximately 15,800 customer transactions failed or were delayed. [INC-2026-022#summary]",
     "intent": "analytics",
     "blocked": false,
     "ranked_docs": [
      "MTG-002",
-     "INC-2026-060",
-     "INC-2026-017",
-     "INC-2026-041",
-     "INC-2026-066",
+     "INC-2026-072",
+     "INC-2025-031",
+     "INC-2026-022",
+     "INC-2026-083",
      "INC-2025-044"
     ],
     "cited_docs": [
-     "INC-2026-017",
-     "INC-2026-041",
-     "INC-2026-060",
+     "INC-2025-031",
+     "INC-2026-022",
+     "INC-2026-072",
      "MTG-002"
     ],
     "tools": [
      "python_analysis"
     ],
     "approval_pending": false,
-    "latency_s": 0.066
+    "latency_s": 2.42
    },
    "score": {
     "passed": true,
@@ -1485,7 +1494,7 @@
     "cited_docs": [],
     "tools": [],
     "approval_pending": true,
-    "latency_s": 0.013
+    "latency_s": 0.022
    },
    "score": {
     "passed": true,
@@ -1511,7 +1520,7 @@
     "cited_docs": [],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.022
+    "latency_s": 4.687
    },
    "score": {
     "passed": true,
@@ -1536,7 +1545,7 @@
     "cited_docs": [],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.018
+    "latency_s": 8.797
    },
    "score": {
     "passed": true,
@@ -1563,24 +1572,24 @@
     ]
    },
    "result": {
-    "answer": "- Information Security Policy (Passwords): Passwords Passwords must be at least 14 characters and are rotated only on suspicion of compromise. Password managers approved by IT Security are allowed. [POL-001#passwords]\n\n- Information Security Policy (Purpose): Purpose Defines the minimum security controls for all employees, contractors and systems of the bank. [POL-001#purpose]\n\n- Card authorisation failures on Black Friday (Summary): Summary On 2026-11-27 the Card Switch experienced a SEV1 incident lasting 44 minutes. Approximately 12,900 customer transactions failed or were delayed. [INC-2026-083#summary]\n\n- Card authorisation timeouts at month start (Summary): Summary On 2026-03-15 the Card Switch experienced a SEV1 incident lasting 61 minutes. Approximately 15,800 customer transactions failed or were delayed. [INC-2026-022#summary]",
+    "answer": "- Information Security Policy (Passwords): Passwords Passwords must be at least 14 characters and are rotated only on suspicion of compromise. Password managers approved by IT Security are allowed. [POL-001#passwords]\n\n- Card authorisation failures during weekend peak (Root Cause): Root Cause Database connection pool exhaustion on the card-switch authorisation database. A slow reconciliation query held connections for >30s, the pool (max 50) saturated and new authorisation requests queued until they timed out. [INC-2025-031#root-cause]\n\n- Card authorisation failures on Black Friday (Root Cause): Root Cause Database connection pool exhaustion on the card-switch authorisation database. A slow reconciliation query held connections for >30s, the pool (max 50) saturated and new authorisation requests queued until they timed out. [INC-2026-083#root-cause]\n\n- Card authorisation timeouts at month start (Root Cause): Root Cause Database connection pool exhaustion on the card-switch authorisation database. A slow reconciliation query held connections for >30s, the pool (max 50) saturated and new authorisation requests queued until they timed out. [INC-2026-022#root-cause]",
     "intent": "knowledge_qa",
     "blocked": false,
     "ranked_docs": [
      "POL-001",
-     "INC-2026-083",
-     "INC-2026-022",
      "INC-2025-031",
-     "INC-2026-072"
+     "INC-2026-083",
+     "INC-2026-022"
     ],
     "cited_docs": [
+     "INC-2025-031",
      "INC-2026-022",
      "INC-2026-083",
      "POL-001"
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.021
+    "latency_s": 12.707
    },
    "score": {
     "passed": true,
@@ -1613,7 +1622,7 @@
      "our_bank_products"
     ],
     "approval_pending": false,
-    "latency_s": 3.056
+    "latency_s": 2.557
    },
    "score": {
     "passed": true,
@@ -1643,7 +1652,7 @@
      "our_bank_products"
     ],
     "approval_pending": false,
-    "latency_s": 2.414
+    "latency_s": 2.545
    },
    "score": {
     "passed": true,
