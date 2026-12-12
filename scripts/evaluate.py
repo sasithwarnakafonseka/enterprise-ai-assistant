@@ -25,6 +25,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+# evaluation never touches real data: users' chat history, accounts and the audit log go to a throw-away folder
+import os as _os  # noqa: E402
+import tempfile as _tempfile  # noqa: E402
+
+_os.environ.setdefault("SQLITE_PATH", str(Path(_tempfile.mkdtemp(prefix="eval-state-")) / "assistant.db"))
+
 from langgraph.checkpoint.memory import InMemorySaver  # noqa: E402
 
 from app.agents.graph import build_graph  # noqa: E402

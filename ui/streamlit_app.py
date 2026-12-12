@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import time
 import uuid
 
 import httpx
@@ -34,12 +36,15 @@ COOKIE = "eaa_sid"
 COOKIE_MAX_AGE = int(os.getenv("SESSION_COOKIE_MAX_AGE", str(8 * 3600)))  # never longer than the server session
 
 
-def _write_cookie(value: str, max_age: int) -> None:
+CHAT_COOKIE = "eaa_chat"  # which conversation is open (not secret: useless without a valid session)
+
+
+def _write_cookie(value: str, max_age: int, name: str = COOKIE) -> None:
     import streamlit.components.v1 as components
 
     components.html(
         "<script>(function(){var d=window.parent.document;var secure=window.parent.location.protocol==='https:';"
-        f"d.cookie={json.dumps(COOKIE)}+'='+encodeURIComponent({json.dumps(value)})+"
+        f"d.cookie={json.dumps(name)}+'='+encodeURIComponent({json.dumps(value)})+"
         f"'; Path=/; Max-Age={int(max_age)}; SameSite=Strict'+(secure?'; Secure':'');}})();</script>",
         height=0)
 
@@ -50,7 +55,18 @@ def remember_session(token: str) -> None:
 
 def forget_session() -> None:
     _write_cookie("", 0)
+    _write_cookie("", 0, CHAT_COOKIE)
     ss.token, ss.user = None, None
+
+
+def open_conversation(session_id: str) -> None:
+    """Load one of my conversations from the server and continue it."""
+    r = api("GET", f"/chat/sessions/{session_id}")
+    msgs = r.json().get("messages", []) if r.status_code == 200 else []
+    ss.session_id, ss.activity, ss.pending = session_id, [], None
+    ss.chat = [m for turn in msgs for m in ({"role": "user", "content": turn["question"]},
+                                            {"role": "assistant", "content": turn["answer"]})]
+    ss.chat_cookie_pending = session_id
 
 
 if not ss.token and (saved := st.context.cookies.get(COOKIE)):
@@ -87,6 +103,13 @@ with st.sidebar:
     me = r_me.json()
     if ss.pop("just_signed_in", False):
         remember_session(ss.token)
+    if not ss.get("history_restored"):  # after a refresh: reopen the conversation that was open
+        ss.history_restored = True
+        last = st.context.cookies.get(CHAT_COOKIE)
+        if last and not ss.chat and re.fullmatch(r"[A-Za-z0-9_-]{1,64}", last):
+            open_conversation(last)
+    if (sid := ss.pop("chat_cookie_pending", None)) is not None:
+        _write_cookie(sid, COOKIE_MAX_AGE, CHAT_COOKIE)
     if ss.user is None:  # restored from the cookie after a refresh
         ss.user = {k: me.get(k) for k in ("user_id", "name", "role", "department")}
     ss.user["must_change_password"] = me.get("must_change_password", False)  # the server decides
@@ -98,14 +121,33 @@ with st.sidebar:
     st.caption(f"Tools: {', '.join(me['tools'])}")
     st.caption(f"Session: `{ss.session_id}`")
     c1, c2 = st.columns(2)
-    if c1.button("New session"):
+    if c1.button("New chat"):
         ss.session_id, ss.chat, ss.activity, ss.pending = uuid.uuid4().hex[:12], [], [], None
+        ss.chat_cookie_pending = ss.session_id
         st.rerun()
     if c2.button("Sign out"):
         api("POST", "/auth/logout")
         forget_session()
         ss.chat, ss.activity = [], []
         st.stop()
+
+    st.subheader("💬 Conversations")
+    convs = api("GET", "/chat/sessions").json().get("conversations", [])
+    if not convs:
+        st.caption("Your conversations will appear here.")
+    for cv in convs[:15]:
+        label = (cv["title"] or "Untitled")[:42] + ("…" if len(cv["title"]) > 42 else "")
+        when = time.strftime("%d %b %H:%M", time.localtime(cv["last"]))
+        current = cv["session_id"] == ss.session_id
+        if st.button(f"{'▶ ' if current else ''}{label}", key=f"conv_{cv['session_id']}", help=f"{when} · "
+                     f"{cv['turns']} question(s)", use_container_width=True, disabled=current):
+            open_conversation(cv["session_id"])
+            st.rerun()
+    if any(cv["session_id"] == ss.session_id for cv in convs) and st.button("🗑️ Delete this conversation"):
+        api("DELETE", f"/chat/sessions/{ss.session_id}")
+        ss.session_id, ss.chat, ss.activity, ss.pending = uuid.uuid4().hex[:12], [], [], None
+        ss.chat_cookie_pending = ss.session_id
+        st.rerun()
 
     mode = "Chat"
     if me["role"] == "admin":
@@ -272,6 +314,8 @@ with chat_col:
 
     prompt = st.chat_input("Ask about policies, incidents, runbooks, architecture…")
     if prompt:
+        if not ss.chat:
+            ss.chat_cookie_pending = ss.session_id  # a refresh reopens this conversation
         ss.chat.append({"role": "user", "content": prompt})
         with st.chat_message("user"):
             st.markdown(prompt)

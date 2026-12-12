@@ -50,6 +50,26 @@ class LongTermMemory:
                                                      answer_preview TEXT, ts REAL);
             CREATE TABLE IF NOT EXISTS feedback (run_id TEXT, user_id TEXT, session_id TEXT, score INTEGER,
                                                  comment TEXT, ts REAL);""")
+            cols = {r[1] for r in self.conn.execute("PRAGMA table_info(interactions)")}
+            if "answer" not in cols:  # migration: keep the full (already redacted) answer for chat history
+                self.conn.execute("ALTER TABLE interactions ADD COLUMN answer TEXT")
+            self.conn.execute("CREATE INDEX IF NOT EXISTS ix_interactions_user_session "
+                              "ON interactions(user_id, session_id, ts)")
+            self.conn.commit()
+            self._scrub_personal_data()
+
+    def _scrub_personal_data(self) -> None:
+        """One-off clean-up: redact personal data in rows stored before input redaction existed (idempotent)."""
+        from app.security.redaction import find_sensitive, redact
+
+        rows = self.conn.execute("SELECT rowid, question, answer_preview, answer FROM interactions").fetchall()
+        fixed = 0
+        for rowid, q, prev, ans in rows:
+            if any(find_sensitive(t or "") for t in (q, prev, ans)):
+                self.conn.execute("UPDATE interactions SET question=?, answer_preview=?, answer=? WHERE rowid=?",
+                                  (redact(q or ""), redact(prev or ""), redact(ans) if ans else ans, rowid))
+                fixed += 1
+        if fixed:
             self.conn.commit()
 
     # ------------------------------------------------------------ writes
@@ -73,8 +93,10 @@ class LongTermMemory:
             await asyncio.to_thread(self._exec, "INSERT OR IGNORE INTO facts VALUES (?,?,?)", (user_id, f, time.time()))
 
     async def add_interaction(self, user_id: str, session_id: str, question: str, intent: str, answer: str) -> None:
-        await asyncio.to_thread(self._exec, "INSERT INTO interactions VALUES (?,?,?,?,?,?)",
-                                (user_id, session_id, question[:500], intent, answer[:300], time.time()))
+        await asyncio.to_thread(
+            self._exec, "INSERT INTO interactions (user_id, session_id, question, intent, answer_preview, ts, answer) "
+                        "VALUES (?,?,?,?,?,?,?)",
+            (user_id, session_id, question[:2000], intent, answer[:300], time.time(), answer[:20000]))
 
     async def add_feedback(self, run_id: str, user_id: str, session_id: str, score: int, comment: str) -> None:
         await asyncio.to_thread(self._exec, "INSERT INTO feedback VALUES (?,?,?,?,?,?)",
@@ -110,6 +132,34 @@ class LongTermMemory:
             self._query, "SELECT ts, session_id, intent, question, answer_preview FROM interactions WHERE user_id=? "
                          "ORDER BY ts DESC LIMIT ?", (user_id, limit))
         return [dict(zip(("ts", "session_id", "intent", "question", "answer_preview"), r)) for r in rows]
+
+    async def conversations(self, user_id: str, limit: int = 30) -> list[dict]:
+        """The caller's own conversations, newest first. Title = first question."""
+        rows = await asyncio.to_thread(
+            self._query,
+            "SELECT session_id, MIN(ts), MAX(ts), COUNT(*), "
+            "(SELECT question FROM interactions i2 WHERE i2.user_id = i.user_id AND i2.session_id = i.session_id "
+            " ORDER BY ts ASC LIMIT 1) "
+            "FROM interactions i WHERE user_id = ? AND session_id != '' GROUP BY session_id "
+            "ORDER BY MAX(ts) DESC LIMIT ?", (user_id, limit))
+        return [{"session_id": s, "started": a, "last": b, "turns": n, "title": (t or "")[:80]}
+                for s, a, b, n, t in rows]
+
+    async def conversation(self, user_id: str, session_id: str, limit: int = 200) -> list[dict]:
+        """Messages of ONE of the caller's conversations (user_id is always part of the query: no cross-user reads)."""
+        rows = await asyncio.to_thread(
+            self._query, "SELECT ts, question, COALESCE(answer, answer_preview), intent FROM interactions "
+                         "WHERE user_id = ? AND session_id = ? ORDER BY ts ASC LIMIT ?", (user_id, session_id, limit))
+        return [{"ts": t, "question": q, "answer": a, "intent": i} for t, q, a, i in rows]
+
+    async def delete_conversation(self, user_id: str, session_id: str) -> int:
+        def run():
+            with self.lock:
+                cur = self.conn.execute("DELETE FROM interactions WHERE user_id = ? AND session_id = ?",
+                                        (user_id, session_id))
+                self.conn.commit()
+                return cur.rowcount
+        return await asyncio.to_thread(run)
 
     async def feedback_for(self, user_id: str) -> dict:
         rows = await asyncio.to_thread(self._query, "SELECT score, COUNT(*) FROM feedback WHERE user_id=? GROUP BY score",

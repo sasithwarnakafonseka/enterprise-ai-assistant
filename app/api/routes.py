@@ -6,7 +6,7 @@ import time
 import uuid
 from collections.abc import AsyncIterator
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Path, Request
 from langgraph.types import Command
 from sse_starlette.sse import EventSourceResponse
 
@@ -169,6 +169,28 @@ async def feedback(body: FeedbackRequest, p: Principal = Depends(current_princip
     await get_memory().add_feedback(body.run_id, p.user_id, body.session_id, body.score, body.comment)
     sent = send_feedback(body.run_id, 1 if body.score > 0 else 0, body.comment)
     return {"ok": True, "langsmith": sent}
+
+
+SESSION_ID = Path(pattern=r"^[A-Za-z0-9_-]{1,64}$")
+
+
+@router.get("/chat/sessions", tags=["chat"])
+async def my_conversations(p: Principal = Depends(current_principal)):
+    """The signed-in user's own conversations (never anyone else's)."""
+    return {"conversations": await get_memory().conversations(p.user_id)}
+
+
+@router.get("/chat/sessions/{session_id}", tags=["chat"])
+async def my_conversation(session_id: str = SESSION_ID, p: Principal = Depends(current_principal)):
+    return {"session_id": session_id, "messages": await get_memory().conversation(p.user_id, session_id)}
+
+
+@router.delete("/chat/sessions/{session_id}", tags=["chat"])
+async def delete_my_conversation(session_id: str = SESSION_ID, p: Principal = Depends(current_principal)):
+    n = await get_memory().delete_conversation(p.user_id, session_id)
+    await get_audit().record(p.user_id, p.role.value, "conversation_deleted", "success", session_id=session_id,
+                             turns=n)
+    return {"deleted_turns": n}
 
 
 @router.delete("/memory", tags=["memory"])
