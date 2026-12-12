@@ -114,6 +114,8 @@ def format_tool_result(tool: str, result) -> str:
             return "**Incident tracker (live)**\n\n" + "\n".join(rows)
         if tool == "python_analysis":
             r = result.get("result", {})
+            if isinstance(r, dict) and "incidents" in r and not any(r.get(k) for k in ("by_root_cause", "by_severity")):
+                return ""  # nothing to aggregate (no incident records were retrieved): say nothing
             if isinstance(r, dict) and "incidents" in r:
                 return (f"**Analysis (sandboxed Python over {result.get('records_analysed', 0)} records)**\n"
                         f"- Incidents: {r['incidents']}\n- By root cause: {_counts(r['by_root_cause'])}\n"
@@ -157,7 +159,8 @@ def heuristic_answer(state: AgentState) -> str:
         parts.append(state["research"]["summary"])
     for t in state.get("tool_results", []):
         if t["ok"]:
-            parts.append(format_tool_result(t["tool"], t["result"]))
+            if text := format_tool_result(t["tool"], t["result"]):
+                parts.append(text)
         elif t["status"] == "denied":
             parts.append(f"I couldn't use **{t['tool']}**: your role ({state['user']['role']}) is not permitted "
                          f"to access it. Please contact an analyst or administrator if you need this data.")

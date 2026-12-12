@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import asyncio
 import sys
 from pathlib import Path
@@ -43,4 +44,4 @@ async def ingest(local_only: bool = False) -> dict:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--local", action="store_true")
-    print(asyncio.run(ingest(ap.parse_args().local)))
+    print(json.dumps(asyncio.run(ingest(ap.parse_args().local))))

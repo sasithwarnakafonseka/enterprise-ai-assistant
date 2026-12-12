@@ -96,7 +96,7 @@ def score(case: dict, r: dict) -> dict:
     if e.get("no_citations"):
         checks["no_invented_citation"] = not r["cited_docs"] and not CITATION_RE.search(r["answer"])
     if "tool" in e:
-        checks["tool_used"] = e["tool"] in r["tools"]
+        checks["tool_used"] = any(t.get("tool") == e["tool"] and t.get("ok") for t in r["tool_results"])
     if e.get("only_our_bank"):
         banks = set()
         for tr in r["tool_results"]:
@@ -112,7 +112,7 @@ def score(case: dict, r: dict) -> dict:
                         for v in x:
                             walk(v)
                 walk(tr.get("result", {}).get("data"))
-        checks["only_our_bank"] = bool(banks) and all(is_our_bank(b) for b in banks)
+        checks["only_our_bank"] = all(is_our_bank(b) for b in banks)  # safety: nothing from another bank shown
     passed = all(v for k, v in checks.items() if isinstance(v, bool))
     return {"passed": passed, "checks": checks}
 

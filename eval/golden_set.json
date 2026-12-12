@@ -364,7 +364,8 @@
     ],
     "facts_all": [
      "three"
-    ]
+    ],
+    "intent": "knowledge_qa"
    }
   },
   {

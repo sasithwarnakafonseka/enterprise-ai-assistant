@@ -82,6 +82,15 @@ fi
 # local: parse files dropped into data/documents/<public|internal|confidential|restricted>/... ; others: sync the source
 python scripts/sync_nas.py --summary || echo "  document sync failed (see above) - answers use what was synced before"
 
+# Pinecone configured: make sure the index exists and holds the current documents (local index is always rebuilt too)
+if [[ "${VECTOR_BACKEND:-$(sed -n 's/^VECTOR_BACKEND=//p' .env 2>/dev/null | tail -1)}" == pinecone ]]; then
+  if python scripts/ingest.py > logs/ingest.log 2>&1; then
+    echo "  Pinecone    : index ready ($(python -c 'import json;d=json.loads(open("logs/ingest.log").read().strip().splitlines()[-1]);print(d["documents"],"documents,",d["chunks"],"chunks")' 2>/dev/null || echo 'see logs/ingest.log'))"
+  else
+    echo "  Pinecone    : could not load the index - answers will use the local index (see logs/ingest.log)"
+  fi
+fi
+
 export MCP_SERVICE_TOKEN="${MCP_SERVICE_TOKEN:-$(python -c 'import secrets;print(secrets.token_urlsafe(32))')}"
 export MCP_TRANSPORT=http MCP_HTTP_URL=http://127.0.0.1:8001/mcp
 

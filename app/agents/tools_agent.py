@@ -79,7 +79,11 @@ def heuristic_tools(question: str, intent: str) -> ToolPlan:
     if any(k in q for k in ("open incident", "live incident", "current incident", "incident tracker", "ticket")):
         status = "open" if "open" in q else ""
         calls.append(ToolCall(tool="incident_records", args={"system": svc, "status": status}, reason="live incidents"))
-    if intent in ("analytics", "deep_research") or any(k in q for k in ("how many", "count", "statistic", "breakdown", "average")):
+    from app.agents.supervisor import STAT_SUBJECTS
+
+    if intent in ("analytics", "deep_research") or (
+            any(k in q for k in ("how many", "count", "statistic", "breakdown", "average"))
+            and any(k in q for k in STAT_SUBJECTS)):
         calls.append(ToolCall(tool="python_analysis", args={"code": ANALYSIS_CODE, "purpose": "aggregate incident metrics"},
                               reason="structured analysis"))
     return ToolPlan(calls=calls[:4])

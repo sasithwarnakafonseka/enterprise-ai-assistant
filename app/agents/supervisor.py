@@ -40,6 +40,10 @@ DOC_TYPE_WORDS = {
 }
 
 
+STAT_SUBJECTS = ("incident", "outage", "transaction", "sev1", "sev2", "sev3", "severity", "failure", "ticket",
+                 "root cause", "mttr", "downtime")
+
+
 def heuristic_route(question: str) -> RouteDecision:
     q = question.lower()
     words = set(re.findall(r"[a-z]+", q))
@@ -62,7 +66,10 @@ def heuristic_route(question: str) -> RouteDecision:
                              rationale="our bank's public product data (AnybanQ MCP, our bank only)")
     research = any(k in q for k in ("summari", "recurring", "patterns", "trend", "across all", "all outage",
                                     "all incident", "root causes", "compare", "over the year", "last year"))
-    numeric = any(k in q for k in ("how many", "count", "statistic", "average", "breakdown", "analy", "total"))
+    # statistics only when counting RECORDS (incidents, outages, transactions); "how many custodians does X
+    # require" is a fact question for document search, not an analysis job
+    numeric = any(k in q for k in ("how many", "count", "statistic", "average", "breakdown", "analy", "total")) and \
+        any(k in q for k in STAT_SUBJECTS)
     live = any(k in q for k in ("who ", "owner", "on-call", "on call", "contact", "service status", "status of",
                                 "open incident", "live", "currently", "employee directory", "directory", "slo"))
     if research:
