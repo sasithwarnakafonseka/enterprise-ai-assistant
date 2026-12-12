@@ -48,6 +48,12 @@ ingest: setup ## build the index (local + Pinecone when configured)
 sync-nas: setup ## sync documents from the configured NAS and re-index
 	@$(PY) scripts/sync_nas.py
 
+ci: setup ## run exactly what GitHub CI runs: versions, tests, evaluation, security scan
+	@$(PY) scripts/module_versions.py compat && $(PY) scripts/module_versions.py readme --check
+	@$(PY) -m pytest -q
+	@LLM_PROVIDER=fake VECTOR_BACKEND=local EMBEDDING_PROVIDER=local LANGSMITH_TRACING=false SQLITE_PATH=$$(mktemp -d)/a.db $(PY) scripts/evaluate.py > /dev/null; rc=$$?; git checkout -q -- docs/EVALUATION.md eval/results/latest.json 2>/dev/null; [ $$rc -eq 0 ] && echo "evaluation: all gates passed" || { echo "evaluation FAILED"; exit 1; }
+	@$(PY) -m bandit -q -r app -ll -x app/security/sandbox_worker.py && echo "security scan: clean"
+
 eval: setup ## run the evaluation set through the real agent graph (quality + safety gates)
 	@LLM_PROVIDER=$${LLM_PROVIDER:-fake} $(PY) scripts/evaluate.py $(if $(online),--online,) $(if $(langsmith),--langsmith,)
 

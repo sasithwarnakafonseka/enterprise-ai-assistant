@@ -77,8 +77,23 @@ def check_password_policy(pw: str) -> None:
 
 
 class AccountStore:
-    COLS = ("username, name, role, department, password_hash, disabled, must_change_password, created_at, "
-            "created_by, last_login_at, last_login_ip, clearance, departments, doc_types")
+    # Every SQL statement is fixed text: no table or column name is ever built from data.
+    _SELECT = ("SELECT username, name, role, department, password_hash, disabled, must_change_password, created_at, "
+               "created_by, last_login_at, last_login_ip, clearance, departments, doc_types FROM accounts")
+    _SQL_GET = _SELECT + " WHERE username=?"
+    _SQL_LIST = _SELECT + " ORDER BY username"
+    _SQL_INSERT = ("INSERT INTO accounts (username, name, role, department, password_hash, disabled, "
+                   "must_change_password, created_at, created_by, last_login_at, last_login_ip, clearance, "
+                   "departments, doc_types) VALUES (?,?,?,?,?,0,?,?,?,NULL,NULL,NULL,NULL,NULL)")
+    _SQL_UPDATE = {  # one fixed statement per column an administrator may change
+        "name": "UPDATE accounts SET name=? WHERE username=?",
+        "role": "UPDATE accounts SET role=? WHERE username=?",
+        "department": "UPDATE accounts SET department=? WHERE username=?",
+        "disabled": "UPDATE accounts SET disabled=? WHERE username=?",
+        "clearance": "UPDATE accounts SET clearance=? WHERE username=?",
+        "departments": "UPDATE accounts SET departments=? WHERE username=?",
+        "doc_types": "UPDATE accounts SET doc_types=? WHERE username=?",
+    }
 
     def __init__(self, path: Path):
         from app.security.auth import hash_password  # local import: auth imports this module
@@ -109,8 +124,7 @@ class AccountStore:
             if self.conn.execute("SELECT COUNT(*) FROM accounts").fetchone()[0]:
                 return
             for u, n, r, d, p in demo:
-                self.conn.execute(f"INSERT INTO accounts ({self.COLS}) VALUES (?,?,?,?,?,0,0,?,?,NULL,NULL,NULL,NULL,NULL)",
-                                  (u, n, r.value, d, self._hash(p), time.time(), "system"))
+                self.conn.execute(self._SQL_INSERT, (u, n, r.value, d, self._hash(p), 0, time.time(), "system"))
             self.conn.commit()
 
     def _row(self, r) -> Account:
@@ -120,12 +134,12 @@ class AccountStore:
     # ------------------------------------------------------------ reads
     def get(self, username: str) -> Account | None:
         with self.lock:
-            r = self.conn.execute(f"SELECT {self.COLS} FROM accounts WHERE username=?", (username,)).fetchone()
+            r = self.conn.execute(self._SQL_GET, (username,)).fetchone()
         return self._row(r) if r else None
 
     def list(self) -> list[Account]:
         with self.lock:
-            rows = self.conn.execute(f"SELECT {self.COLS} FROM accounts ORDER BY username").fetchall()
+            rows = self.conn.execute(self._SQL_LIST).fetchall()
         return [self._row(r) for r in rows]
 
     def _active_admins(self) -> list[str]:
@@ -142,9 +156,9 @@ class AccountStore:
             raise InvalidRequestError("username already exists")
         temp = generate_password()
         with self.lock:
-            self.conn.execute(f"INSERT INTO accounts ({self.COLS}) VALUES (?,?,?,?,?,0,1,?,?,NULL,NULL,NULL,NULL,NULL)",
-                              (username, name.strip()[:80], Role(role).value, department.strip().lower()[:40],
-                               self._hash(temp), time.time(), created_by))
+            self.conn.execute(self._SQL_INSERT, (username, name.strip()[:80], Role(role).value,
+                                                 department.strip().lower()[:40], self._hash(temp), 1, time.time(),
+                                                 created_by))
             self.conn.commit()
         return self.get(username), temp
 
@@ -197,8 +211,8 @@ class AccountStore:
                 fields[key] = json.dumps(new) if new else None
         if fields:
             with self.lock:
-                self.conn.execute(f"UPDATE accounts SET {', '.join(f'{k}=?' for k in fields)} WHERE username=?",
-                                  (*fields.values(), username))
+                for k, v in fields.items():  # one transaction; unknown columns are impossible (KeyError)
+                    self.conn.execute(self._SQL_UPDATE[k], (v.value if isinstance(v, Role) else v, username))
                 self.conn.commit()
             def show(k, v):
                 if k == "role":

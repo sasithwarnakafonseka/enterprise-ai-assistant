@@ -100,3 +100,20 @@ def test_temporary_password_blocks_api_until_changed():
         assert c.get("/auth/me", headers=h).json()["must_change_password"] is True
         assert c.post("/chat/stream", json={"message": "hi", "session_id": "s1"}, headers=h).status_code == 403
         assert get_accounts().get("temp_user").must_change_password
+
+
+def test_audit_filters_are_fixed_sql_and_wildcard_safe(tmp_path):
+    import asyncio
+
+    from app.security.audit import AuditLog
+
+    log = AuditLog(tmp_path / "a.db")
+    asyncio.run(log.record("admin", "admin", "account_updated", "success", target="a_b"))
+    asyncio.run(log.record("admin", "admin", "account_updated", "success", target="aXb"))
+    asyncio.run(log.record("viewer", "viewer", "login", "failed"))
+    assert len(log.query()) == 3
+    assert [e["actor"] for e in log.query(outcome="failed")] == ["viewer"]
+    assert len(log.query(target="a_b")) == 1          # "_" is a literal, not a wildcard
+    assert len(log.query(action="%")) == 0            # "%" is a literal too
+    assert len(log.query(involving="viewer")) == 1
+    assert log.verify()["valid"]

@@ -55,27 +55,34 @@ class AuditLog:
         cols = [c[0] for c in cur.description]
         return [dict(zip(cols, r)) for r in cur.fetchall()]
 
+    # fixed SQL: each filter is "(? IS NULL OR condition)", so an unused filter matches everything
+    _SQL_QUERY = (
+        "SELECT seq, ts, actor, role, action, outcome, detail, hash FROM audit WHERE "
+        "(? IS NULL OR actor = ?) AND "
+        "(? IS NULL OR action LIKE ? ESCAPE '\\') AND "
+        "(? IS NULL OR outcome = ?) AND "
+        "(? IS NULL OR detail LIKE ? ESCAPE '\\') AND "
+        "(? IS NULL OR actor = ? OR detail LIKE ? ESCAPE '\\') AND "
+        "(? IS NULL OR ts >= ?) "
+        "ORDER BY seq DESC LIMIT ?")
+
     def query(self, *, actor: str | None = None, action: str | None = None, outcome: str | None = None,
               target: str | None = None, involving: str | None = None, since: float | None = None,
               limit: int = 100) -> list[dict]:
         """Filtered, newest first. `involving` = events BY the user or ABOUT the user (detail.target)."""
-        where, params = [], []
-        if actor:
-            where.append("actor = ?"); params.append(actor)
-        if action:
-            where.append("action LIKE ?"); params.append(f"%{action}%")
-        if outcome:
-            where.append("outcome = ?"); params.append(outcome)
-        if target:
-            where.append("detail LIKE ?"); params.append(f'%"target": "{target}"%')
-        if involving:
-            where.append("(actor = ? OR detail LIKE ?)"); params += [involving, f'%"target": "{involving}"%']
-        if since:
-            where.append("ts >= ?"); params.append(since)
-        sql = ("SELECT seq, ts, actor, role, action, outcome, detail, hash FROM audit"
-               + (" WHERE " + " AND ".join(where) if where else "") + " ORDER BY seq DESC LIMIT ?")
+        def like(v: str | None) -> str | None:  # user text never acts as a wildcard
+            return None if not v else v.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+        t, inv = like(target), like(involving)
+        params = (actor or None, actor or None,
+                  None if not action else f"%{like(action)}%", None if not action else f"%{like(action)}%",
+                  outcome or None, outcome or None,
+                  None if not t else f'%"target": "{t}"%', None if not t else f'%"target": "{t}"%',
+                  involving or None, involving or None, None if not inv else f'%"target": "{inv}"%',
+                  since or None, since or None,
+                  max(1, min(limit, 1000)))
         with self.lock:
-            cur = self.conn.execute(sql, (*params, max(1, min(limit, 1000))))
+            cur = self.conn.execute(self._SQL_QUERY, params)
             cols = [c[0] for c in cur.description]
             return [dict(zip(cols, r)) for r in cur.fetchall()]
 
