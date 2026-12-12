@@ -1,5 +1,9 @@
 # api changelog
 
+## 1.2.0 (2026-12-12)
+
+- feat(admin): account management, activity log and per-account history
+
 ## 1.1.1 (2026-12-11)
 
 - fix(api): health lists every registered module including core
