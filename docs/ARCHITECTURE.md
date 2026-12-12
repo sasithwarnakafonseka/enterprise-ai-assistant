@@ -82,3 +82,33 @@ The browser holds only an opaque session id. Identity, role, knowledge access an
 
 ## Evaluation
 A 47-question golden set (`eval/golden_set.json`) runs through the real agent graph with `make eval`. It covers grounded answers, access control, prompt injection, routing, unanswerable questions, personal data and our-bank-only data. Safety results are hard gates in CI. `make cloud-check` runs the same set on Pinecone with every case traced in LangSmith. Results are in [EVALUATION.md](EVALUATION.md).
+
+## Scaling plan
+The services are already split (assistant API, enterprise-systems server, web app, Redis, vector database), and every request carries its own identity and state, so the system scales in stages without a redesign.
+
+| Stage | Users | What changes | Why |
+|---|---|---|---|
+| **1. Pilot (today)** | up to a few hundred | One API instance runs the agents in-process and streams answers. Redis holds sessions and rate limits. Pinecone serverless. Checkpoints in SQLite. | Simplest setup that is still secure, observable and resilient |
+| **2. Department** | about 1,000 | Several API replicas behind the gateway (they are stateless; sessions and limits are already shared in Redis). Checkpoints, audit log and accounts move to Postgres. The enterprise-systems server runs as a replicated service. | Horizontal scale and high availability with no code changes to the agents |
+| **3. Bank-wide** | 10,000 and more | **Job queue and agent workers** (below). Autoscaling on queue length. A cache for frequent questions. Model routing: a small fast model for routing and simple answers, a large model only for research. Vector database and language model in a nearby region or on-premises. | Throughput, predictable latency and cost under peak load |
+
+### Job queue and agent workers (stage 3)
+1. The API checks identity, rate limit and input, then puts `{run_id, user, session_id, question}` on a Redis queue and immediately opens the answer stream for the user.
+2. Agent workers take jobs from the queue and run the same agent graph. Each step's progress is published to a per-run channel, which the API relays to the browser, so the user experience is unchanged.
+3. **Priority lanes:** quick questions and administrator actions go ahead of long research jobs, so one heavy question never slows everyone else down.
+4. **Reliability:** jobs are idempotent per `run_id`. A job whose worker dies is picked up again, and repeated failures go to a dead-letter queue for review. Paused approvals stay in the durable checkpoint, not in the queue.
+5. **Back-pressure:** when the queue is longer than a set limit, new requests get a clear "busy, try again shortly" instead of timing out. Workers scale up automatically on queue length.
+6. **Trade-off:** one extra hop through Redis (tens of milliseconds) and more parts to operate, which is why it is planned for stage 3 and not built for the pilot. Details are in [SCALING.md](SCALING.md).
+
+### Reliability, security and operations at scale
+* **High availability:** at least two instances of every service, Redis with automatic failover, managed Postgres with backups, and a disaster-recovery site for the on-premises model and vector storage.
+* **Security:** single sign-on with the bank's identity provider, secrets in a vault, encrypted service-to-service traffic, all data kept in Sri Lanka where regulation requires it, and a model-based prompt-injection classifier added to the current pattern checks.
+* **Operations:** service-level objectives for answer time, error rate and refusal rate, dashboards and alerts on them, sampled tracing in production, and the evaluation set run on every release plus regularly against live traffic samples.
+* **Cost control:** the answer cache, small-model routing, per-role rate limits, and usage reports per department.
+
+## Feature roadmap
+| Phase | Timeline | Features |
+|---|---|---|
+| **1. Production readiness** | 0–3 months | Single sign-on; job queue and workers; Postgres for state; answer cache; the evaluation set extended with real user questions and run against the production model; user feedback feeding the evaluation set; model-based injection classifier |
+| **2. More knowledge, more users** | 3–6 months | More sources (document management, wiki, ticketing); users upload documents with an approval and classification workflow; Sinhala and Tamil questions and answers (the embedding model is already multilingual); an admin analytics dashboard (usage, refusals, cost, top unanswered questions) |
+| **3. From answers to actions** | 6–12 months | Agents that act with human approval (open a ticket, draft an incident report, prepare a change request); department-specific assistants on the same platform; the on-premises model as the default for confidential data; a reranker tuned on the bank's own documents; continuous red-team testing |
