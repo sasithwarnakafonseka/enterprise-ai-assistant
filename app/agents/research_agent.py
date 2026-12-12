@@ -150,7 +150,7 @@ async def research_agent(state: AgentState) -> dict:
     retriever = get_retriever()
 
     # 1. explore (role-filtered catalog: the planner cannot even see what the user may not read)
-    catalog = retriever.catalog_for(user["role"])
+    catalog = retriever.catalog_for(user)
     stats = catalog_stats(catalog)
     emit("plan", f"RLM explore: catalog of {len(catalog)} documents visible to role '{user['role']}'", stats=stats)
 
@@ -188,7 +188,7 @@ async def research_agent(state: AgentState) -> dict:
     batches = [selected[i:i + bs] for i in range(0, len(selected), bs)]
 
     async def fetch(batch: list[str]):
-        res = await retriever.search(f"{question} {' '.join(focus)}", user["role"],
+        res = await retriever.search(f"{question} {' '.join(focus)}", user,
                                      filters={"doc_id": {"$in": batch}, "section": {"$in": focus}},
                                      top_k=len(batch) * len(focus), rerank=False)
         return [h.to_dict() for h in res.hits], res.degraded

@@ -16,6 +16,15 @@ from app.security.content_guard import spotlight
 from app.security.guardrails import CANARY, check_output
 from app.security.redaction import redact
 
+def _note(fault: str) -> str:
+    from app.core import chaos
+
+    text = DEGRADED_NOTES[fault]
+    if chaos.is_active(fault):
+        text += " (This outage is simulated: the resilience demo switch is on in the admin sidebar.)"
+    return text
+
+
 DEGRADED_NOTES = {
     "vector_db": "The primary vector database was unavailable; results come from the local fallback index.",
     "mcp": "Live enterprise systems (MCP) were unavailable, so live data could not be included.",
@@ -36,7 +45,7 @@ def _context_blocks(state: AgentState) -> dict:
     research = state.get("research")
     tools = state.get("tool_results", [])
     issues = [f"{e['agent']}: {e.get('error')}" for e in state.get("errors", [])]
-    issues += [DEGRADED_NOTES[d] for d in dict.fromkeys(state.get("degraded", [])) if d in DEGRADED_NOTES]
+    issues += [_note(d) for d in dict.fromkeys(state.get("degraded", [])) if d in DEGRADED_NOTES]
     return {
         "memory_block": ("<memory>\n" + "\n".join(mem_lines) + "\n</memory>") if mem_lines else "",
         "evidence": spotlight([(e["id"], e["text"][:1500]) for e in evidence]) or "(no documents retrieved)",
@@ -132,7 +141,7 @@ def heuristic_answer(state: AgentState) -> str:
             parts.append(f"- {e['metadata']['title']} ({e['metadata']['section']}): {snippet} [{e['id']}]")
     if not parts:
         parts.append("I couldn't find information about that in the documents you have access to.")
-    notes = [DEGRADED_NOTES[d] for d in dict.fromkeys(state.get("degraded", [])) if d in DEGRADED_NOTES]
+    notes = [_note(d) for d in dict.fromkeys(state.get("degraded", [])) if d in DEGRADED_NOTES]
     if notes:
         parts.append("_Note: " + " ".join(notes) + "_")
     return "\n\n".join(parts)
@@ -175,7 +184,7 @@ async def response_agent(state: AgentState) -> dict:
 async def validator(state: AgentState) -> dict:
     evidence = {e["id"]: e["metadata"] for e in state.get("evidence", [])}
     requires = state.get("intent") in ("knowledge_qa", "deep_research", "analytics") and bool(evidence)
-    rep = check_output(state.get("answer", ""), evidence, state["user"]["role"], requires)
+    rep = check_output(state.get("answer", ""), evidence, state["user"], requires)
     result = {**rep.as_dict(), "attempt": state.get("attempts", 1)}
     emit("validation", "Validation passed" if rep.passed else f"Validation issues: {'; '.join(rep.issues)}", **result)
     update = {"validation": result, "answer": rep.answer}

@@ -51,6 +51,10 @@ class AccountUpdate(Strict):
     role: Literal["viewer", "analyst", "admin"] | None = None
     department: str | None = Field(None, min_length=2, max_length=40, pattern=r"^[A-Za-z0-9 _-]+$")
     disabled: bool | None = None
+    # knowledge access: clearance "max" = role maximum; [] = all departments / all types
+    clearance: Literal["max", "public", "internal", "confidential", "restricted"] | None = None
+    departments: list[str] | None = Field(None, max_length=20)
+    doc_types: list[str] | None = Field(None, max_length=20)
 
 
 class PasswordChange(Strict):

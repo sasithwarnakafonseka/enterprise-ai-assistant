@@ -27,7 +27,7 @@ from app.retrieval.rerank import Reranker
 from app.retrieval.sparse import BM25Encoder
 from app.retrieval.stores import Hit, LocalHybridStore, PineconeHybridStore
 from app.security.content_guard import sanitize_retrieved
-from app.security.rbac import allowed_namespaces
+from app.security.knowledge import scope_for
 
 log = get_logger(__name__)
 
@@ -67,24 +67,32 @@ class HybridRetriever:
         self.local.build(chunks, dense, [bm25.encode_document(c.text) for c in chunks])
         log.info("local_index.built", chunks=len(chunks))
 
-    def catalog_for(self, role: str) -> list[dict]:
-        ns = allowed_namespaces(role)
-        return [d for d in self._catalog if d["access_level"] in ns]
+    def catalog_for(self, subject) -> list[dict]:
+        """subject: role or user dict. Only documents inside the caller's knowledge scope."""
+        scope = scope_for(subject)
+        return [d for d in self._catalog if scope.allows(d)]
 
     @traceable(run_type="retriever", name="hybrid_search")
-    async def search(self, query: str, role: str, *, filters: dict | None = None, top_k: int | None = None,
+    async def search(self, query: str, subject, *, filters: dict | None = None, top_k: int | None = None,
                      rerank: bool = True) -> RetrievalResult:
+        """subject: a role, or the user dict (carries the account's knowledge scope)."""
         s = self.settings
         top_k = top_k or s.top_k
-        namespaces = allowed_namespaces(role)
+        scope = scope_for(subject)
+        namespaces = list(scope.levels)
+        filters = dict(filters) if filters else None
         # a caller-supplied access_level filter may only NARROW the role's clearance
         if filters and "access_level" in filters:
             req = filters.pop("access_level")
             req = req.get("$in", [req]) if isinstance(req, dict) else [req]
             namespaces = [n for n in namespaces if n in req]
+        scope_filter = scope.metadata_filter()  # departments / document types the account may read
+        if scope_filter:
+            filters = {"$and": [filters, scope_filter]} if filters else scope_filter
         sparse = self.bm25.encode_query(query)
         candidates = top_k * 3 if rerank else top_k
         emit("retrieval", "Hybrid search started", query=query, namespaces=namespaces, filters=filters or {},
+             scope=scope.as_dict(),
              alpha=s.hybrid_alpha)
 
         backend, degraded, notes = "local", False, []
@@ -117,6 +125,7 @@ class HybridRetriever:
             hits, reranker = await self.reranker.rerank(query, hits[:candidates], top_k)
         hits = hits[:top_k]
 
+        hits = [h for h in hits if scope.allows(h.metadata)]  # defence in depth after the store's own filter
         for h in hits:  # retrieved-content validation
             h.text, flags = sanitize_retrieved(h.text)
             if flags:

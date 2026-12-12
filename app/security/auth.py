@@ -21,7 +21,7 @@ import os
 import secrets
 import time
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import jwt
 
@@ -52,9 +52,11 @@ class Principal:
     name: str
     role: Role
     department: str
+    scope: dict = field(default_factory=dict)  # knowledge access scope, read from the account store
 
     def as_dict(self) -> dict:
-        return {"user_id": self.user_id, "name": self.name, "role": self.role.value, "department": self.department}
+        return {"user_id": self.user_id, "name": self.name, "role": self.role.value, "department": self.department,
+                "scope": self.scope}
 
 
 # Accounts live in the persistent account store (accounts.py), seeded with the
@@ -90,14 +92,14 @@ def authenticate(username: str, password: str) -> Principal:
         _failures.setdefault(username, []).append(time.time())
         raise AuthenticationError("invalid username or password")
     _failures.pop(username, None)
-    return Principal(username, acc.name, acc.role, acc.department)
+    return Principal(username, acc.name, acc.role, acc.department, acc.scope.as_dict())
 
 
 def _principal(user_id: str) -> Principal | None:
     acc = _account(user_id)
     if acc is None or acc.disabled:
         return None
-    return Principal(user_id, acc.name, acc.role, acc.department)
+    return Principal(user_id, acc.name, acc.role, acc.department, acc.scope.as_dict())
 
 
 def issue_token(p: Principal, client_fp: str = "") -> str:

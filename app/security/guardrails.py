@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from app.core.config import get_settings
 from app.core.errors import InvalidRequestError
 from app.security.content_guard import ScanResult, scan
-from app.security.rbac import allowed_namespaces
+from app.security.knowledge import scope_for
 from app.security.redaction import find_sensitive, redact
 
 CITATION_RE = re.compile(r"\[([A-Z]{2,5}-[A-Za-z0-9-]+#[a-z0-9-]+)\]")
@@ -67,7 +67,7 @@ class OutputReport:
                 "valid_citations": self.valid_citations, "redactions": self.redactions}
 
 
-def check_output(answer: str, evidence: dict[str, dict], role: str, requires_citations: bool) -> OutputReport:
+def check_output(answer: str, evidence: dict[str, dict], subject, requires_citations: bool) -> OutputReport:
     """`evidence` maps chunk_id -> metadata for everything actually retrieved this turn."""
     rep = OutputReport(passed=True, answer=answer)
     if not answer or not answer.strip():
@@ -79,15 +79,15 @@ def check_output(answer: str, evidence: dict[str, dict], role: str, requires_cit
     if CANARY in answer or "SYSTEM PROMPT" in answer.upper():
         return OutputReport(False, "", ["system prompt leakage detected"], retryable=False)
 
-    clearance = set(allowed_namespaces(role))
+    scope = scope_for(subject)  # role or user dict
     cited = list(dict.fromkeys(CITATION_RE.findall(answer)))
     for cid in cited:
         meta = evidence.get(cid)
         if meta is None:
             rep.removed_citations.append(cid)  # hallucinated: not retrieved this turn
-        elif meta.get("access_level") not in clearance:
+        elif not scope.allows(meta):
             rep.removed_citations.append(cid)
-            rep.issues.append(f"citation {cid} exceeds caller clearance")
+            rep.issues.append(f"citation {cid} is outside the caller's knowledge access")
         else:
             rep.valid_citations.append(cid)
     for cid in rep.removed_citations:

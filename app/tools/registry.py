@@ -117,7 +117,8 @@ async def execute(name: str, args: dict, user: dict, *, approved: bool = False, 
         return done(ok=False, status="invalid", error=str(exc))
     except (asyncio.TimeoutError, ToolTimeoutError):
         await audit.record(actor, role, f"tool:{name}", "timeout", args=args)
-        return done(ok=False, status="timeout", error=f"tool '{name}' timed out")
+        why = " (simulated: the 'Tool timeouts' resilience demo switch is on)" if chaos.is_active("tool_timeout") else ""
+        return done(ok=False, status="timeout", error=f"tool '{name}' timed out{why}")
     except MCPError as exc:
         return done(ok=False, status="unavailable", error=str(exc))
     except AssistantError as exc:

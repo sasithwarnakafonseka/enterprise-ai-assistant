@@ -54,7 +54,10 @@ with st.sidebar:
         st.rerun()
     me = r_me.json()
     st.success(f"{me['name']} · **{me['role'].upper()}**")
-    st.caption(f"Data clearance: {', '.join(me['data_clearance'])}")
+    k = me.get("knowledge", {})
+    st.caption(f"Knowledge access: up to **{k.get('clearance', '-')}** · departments: "
+               f"{'all' if k.get('departments') == 'all' else ', '.join(k.get('departments', []))} · types: "
+               f"{'all' if k.get('doc_types') == 'all' else ', '.join(k.get('doc_types', []))}")
     st.caption(f"Tools: {', '.join(me['tools'])}")
     st.caption(f"Session: `{ss.session_id}`")
     c1, c2 = st.columns(2)
@@ -73,8 +76,11 @@ with st.sidebar:
         st.divider()
         mode = st.radio("View", ["Chat", "Admin console"], horizontal=True, key="mode")
         st.subheader("Resilience demo (chaos)")
+        st.caption("Each switch simulates an outage so you can show graceful degradation. Keep them OFF for normal use.")
         health = api("GET", "/health").json()
         active = set(health["active_faults"])
+        if active:
+            st.warning("Simulated outage ON: " + ", ".join(sorted(active)))
         for fault, label in (("vector_db", "Pinecone outage"), ("llm", "LLM outage"), ("mcp", "MCP outage"),
                              ("tool_timeout", "Tool timeouts")):
             on = st.toggle(label, value=fault in active, key=f"chaos_{fault}")

@@ -85,9 +85,13 @@ async def logout(request: Request, p: Principal = Depends(current_principal)):
 
 @router.get("/auth/me", tags=["auth"])
 async def me(p: Principal = Depends(current_principal)):
-    from app.security.rbac import DATA_CLEARANCE, TOOL_PERMISSIONS
+    from app.security.rbac import TOOL_PERMISSIONS
 
-    return {**p.as_dict(), "data_clearance": DATA_CLEARANCE[p.role], "tools": sorted(TOOL_PERMISSIONS[p.role])}
+    from app.security.knowledge import scope_for
+
+    scope = scope_for(p.as_dict())
+    return {**p.as_dict(), "data_clearance": list(scope.levels), "knowledge": scope.as_dict(),
+            "tools": sorted(TOOL_PERMISSIONS[p.role])}
 
 
 # ---------------------------------------------------------------- chat
@@ -206,8 +210,10 @@ async def update_account(username: str, body: AccountUpdate, p: Principal = Depe
     try:
         acc, changes = get_accounts().update(username, p.user_id, name=body.name,
                                              role=Role(body.role) if body.role else None,
-                                             department=body.department, disabled=body.disabled)
-    except AuthorizationError as exc:
+                                             department=body.department, disabled=body.disabled,
+                                             clearance=body.clearance, departments=body.departments,
+                                             doc_types=body.doc_types)
+    except (AuthorizationError, InvalidRequestError) as exc:
         await _audit_admin(p, "account_updated", "denied", target=username, reason=str(exc))
         raise
     ended = 0
@@ -223,6 +229,15 @@ async def reset_password(username: str, p: Principal = Depends(require_role(Role
     ended = revoke_user(username)
     await _audit_admin(p, "password_reset", "success", target=username, sessions_ended=ended)
     return {"username": username, "temporary_password": temp, "sessions_ended": ended}
+
+
+@router.get("/admin/knowledge-options", tags=["admin"])
+async def knowledge_options(p: Principal = Depends(require_role(Role.ADMIN))):
+    from app.security.knowledge import DEPARTMENTS, DOC_TYPES
+    from app.security.rbac import ACCESS_LEVELS, DATA_CLEARANCE
+
+    return {"levels": ACCESS_LEVELS, "departments": DEPARTMENTS, "doc_types": DOC_TYPES,
+            "role_max": {r.value: DATA_CLEARANCE[r][-1] for r in Role}}
 
 
 @router.get("/admin/accounts/{username}/history", tags=["admin"])

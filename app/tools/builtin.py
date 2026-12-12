@@ -33,7 +33,7 @@ async def knowledge_search(args: KnowledgeSearchArgs, *, user: dict, context: di
         flt["department"] = args.department
     if args.created_after:
         flt["created_ts"] = {"$gte": int(args.created_after.replace("-", ""))}
-    res = await get_retriever().search(args.query, user["role"], filters=flt or None, top_k=args.top_k)
+    res = await get_retriever().search(args.query, user, filters=flt or None, top_k=args.top_k)
     return {"backend": res.backend, "degraded": res.degraded, "hits": [h.to_dict() for h in res.hits]}
 
 

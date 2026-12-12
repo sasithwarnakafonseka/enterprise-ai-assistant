@@ -40,6 +40,14 @@ def _show_error(r) -> bool:
     return False
 
 
+def _scope_text(k: dict | None) -> str:
+    if not k:
+        return "-"
+    deps = "all depts" if k["departments"] == "all" else ", ".join(k["departments"])
+    types = "all types" if k["doc_types"] == "all" else ", ".join(k["doc_types"])
+    return f"up to {k['clearance']} · {deps} · {types}"
+
+
 def render(api, me: dict) -> None:
     st.header("Admin console")
     tab_acc, tab_log, tab_hist = st.tabs(["👥 Accounts", "📜 Activity log", "🔎 Account history"])
@@ -51,6 +59,7 @@ def render(api, me: dict) -> None:
             return
         accounts = r.json()["accounts"]
         st.dataframe([{"Username": a["username"], "Name": a["name"], "Role": a["role"], "Department": a["department"],
+                       "Knowledge": _scope_text(a.get("knowledge")),
                        "Status": "🚫 disabled" if a["disabled"] else "✅ active",
                        "Must change password": "yes" if a["must_change_password"] else "",
                        "Active sessions": a["active_sessions"], "Last login": _ts(a["last_login_at"]),
@@ -100,6 +109,29 @@ def render(api, me: dict) -> None:
                         st.success(("Saved: " + "; ".join(d["changes"])) if d["changes"] else "No changes")
                         if d["sessions_ended"]:
                             st.info(f"{d['sessions_ended']} active session(s) ended immediately.")
+            st.markdown("##### 📚 Knowledge access")
+            st.caption("What this person's Knowledge Assistant may search and cite. Enforced inside the search "
+                       "and re-checked on every citation. Public documents stay visible to everyone.")
+            opts = api("GET", "/admin/knowledge-options").json()
+            k = acc.get("knowledge") or {}
+            role_max = opts["role_max"][acc["role"]]
+            levels = ["max"] + opts["levels"][: opts["levels"].index(role_max) + 1]
+            current = k.get("clearance", role_max)
+            with st.form("knowledge_access"):
+                lvl = st.selectbox(f"Highest classification (role maximum: {role_max})", levels,
+                                   index=levels.index(current) if current in levels and current != role_max else 0,
+                                   format_func=lambda v: f"Role maximum ({role_max})" if v == "max" else v)
+                deps = st.multiselect("Departments (empty = all)", opts["departments"],
+                                      default=[] if k.get("departments", "all") == "all" else k["departments"])
+                types = st.multiselect("Document types (empty = all)", opts["doc_types"],
+                                       default=[] if k.get("doc_types", "all") == "all" else k["doc_types"])
+                if st.form_submit_button("Save knowledge access"):
+                    r = api("PATCH", f"/admin/accounts/{target}",
+                            json={"clearance": lvl, "departments": deps, "doc_types": types})
+                    if not _show_error(r):
+                        d = r.json()
+                        st.success(("Saved: " + "; ".join(d["changes"])) if d["changes"] else "No changes")
+                        st.caption("Applies from this person's next question.")
             c1, c2 = st.columns(2)
             if c1.button("Reset password", key="reset_pw", disabled=is_self):
                 r = api("POST", f"/admin/accounts/{target}/reset-password")
