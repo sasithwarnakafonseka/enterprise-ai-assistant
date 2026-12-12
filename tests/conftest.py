@@ -29,3 +29,13 @@ USERS = {
     "analyst": {"user_id": "analyst", "name": "Ayesha Fernando", "role": "analyst", "department": "payments"},
     "admin": {"user_id": "admin", "name": "Kasun Silva", "role": "admin", "department": "technology"},
 }
+
+
+@pytest.fixture(autouse=True)
+def _fresh_rate_limits():
+    """Each test starts with full token buckets (the limiter itself is tested in test_security)."""
+    from app.security.rate_limit import InMemoryBucketStore, limiter
+
+    if isinstance(limiter.store, InMemoryBucketStore):
+        limiter.store._buckets.clear()
+    yield

@@ -59,7 +59,10 @@ def test_admin_api_sets_scope_and_me_reflects_it():
     from app.main import app
 
     with TestClient(app) as c:
-        tok = lambda u: c.post("/auth/login", json={"username": u, "password": f"{u}123"}).json()["access_token"]
+        def tok(u):
+            r = c.post("/auth/login", json={"username": u, "password": f"{u}123"})
+            assert r.status_code == 200, r.text
+            return r.json()["access_token"]
         ha = {"Authorization": f"Bearer {tok('admin')}"}
         assert c.get("/admin/knowledge-options", headers=ha).json()["role_max"]["viewer"] == "internal"
         r = c.patch("/admin/accounts/analyst", json={"departments": ["hr"], "doc_types": ["policy"]}, headers=ha)

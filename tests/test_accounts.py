@@ -83,3 +83,20 @@ def test_last_admin_cannot_be_removed():
     store.update("helper.admin", "admin", disabled=True)
     with pytest.raises(AuthorizationError, match="last active administrator"):
         store.update("admin", "helper.admin", role=Role.VIEWER)
+
+
+def test_temporary_password_blocks_api_until_changed():
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+    from app.security.accounts import get_accounts
+
+    with TestClient(app) as c:
+        ha = {"Authorization": "Bearer " + c.post("/auth/login", json={"username": "admin", "password": "admin123"}).json()["access_token"]}
+        c.post("/admin/accounts", json={"username": "temp_user", "name": "Temp User", "role": "viewer",
+                                        "department": "retail"}, headers=ha)
+        temp = c.post("/admin/accounts/temp_user/reset-password", headers=ha).json()["temporary_password"]
+        h = {"Authorization": "Bearer " + c.post("/auth/login", json={"username": "temp_user", "password": temp}).json()["access_token"]}
+        assert c.get("/auth/me", headers=h).json()["must_change_password"] is True
+        assert c.post("/chat/stream", json={"message": "hi", "session_id": "s1"}, headers=h).status_code == 403
+        assert get_accounts().get("temp_user").must_change_password

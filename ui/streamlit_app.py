@@ -26,6 +26,37 @@ ss.setdefault("activity", [])      # events of the latest turn
 ss.setdefault("pending", None)     # approval request
 
 
+# ---------------------------------------------------------------- browser session cookie
+# The browser keeps ONLY the opaque session id, so a page refresh does not sign you out. Everything about the
+# user (identity, role, knowledge access, expiry) stays on the server and is re-checked on every request;
+# sign-out, expiry or an administrator's "sign out everywhere" ends the session on the server immediately.
+COOKIE = "eaa_sid"
+COOKIE_MAX_AGE = int(os.getenv("SESSION_COOKIE_MAX_AGE", str(8 * 3600)))  # never longer than the server session
+
+
+def _write_cookie(value: str, max_age: int) -> None:
+    import streamlit.components.v1 as components
+
+    components.html(
+        "<script>(function(){var d=window.parent.document;var secure=window.parent.location.protocol==='https:';"
+        f"d.cookie={json.dumps(COOKIE)}+'='+encodeURIComponent({json.dumps(value)})+"
+        f"'; Path=/; Max-Age={int(max_age)}; SameSite=Strict'+(secure?'; Secure':'');}})();</script>",
+        height=0)
+
+
+def remember_session(token: str) -> None:
+    _write_cookie(token, COOKIE_MAX_AGE)
+
+
+def forget_session() -> None:
+    _write_cookie("", 0)
+    ss.token, ss.user = None, None
+
+
+if not ss.token and (saved := st.context.cookies.get(COOKIE)):
+    ss.token = saved  # validated against the server just below; an invalid id is discarded
+
+
 def api(method: str, path: str, **kw):
     headers = {"Authorization": f"Bearer {ss.token}"} if ss.token else {}
     return httpx.request(method, f"{API}{path}", headers=headers, timeout=60, **kw)
@@ -43,16 +74,22 @@ with st.sidebar:
                 r = api("POST", "/auth/login", json={"username": u, "password": p})
                 if r.status_code == 200:
                     ss.token, ss.user = r.json()["access_token"], r.json()["user"]
+                    ss.just_signed_in = True
                     st.rerun()
                 st.error(r.json().get("message", "Login failed"))
         st.stop()
 
     r_me = api("GET", "/auth/me")
     if r_me.status_code != 200:  # session expired, revoked, or account disabled
-        ss.token, ss.user = None, None
+        forget_session()
         st.warning("Your session has ended. Please sign in again.")
-        st.rerun()
+        st.stop()
     me = r_me.json()
+    if ss.pop("just_signed_in", False):
+        remember_session(ss.token)
+    if ss.user is None:  # restored from the cookie after a refresh
+        ss.user = {k: me.get(k) for k in ("user_id", "name", "role", "department")}
+    ss.user["must_change_password"] = me.get("must_change_password", False)  # the server decides
     st.success(f"{me['name']} · **{me['role'].upper()}**")
     k = me.get("knowledge", {})
     st.caption(f"Knowledge access: up to **{k.get('clearance', '-')}** · departments: "
@@ -66,10 +103,9 @@ with st.sidebar:
         st.rerun()
     if c2.button("Sign out"):
         api("POST", "/auth/logout")
-        for k in ("token", "user"):
-            ss[k] = None
+        forget_session()
         ss.chat, ss.activity = [], []
-        st.rerun()
+        st.stop()
 
     mode = "Chat"
     if me["role"] == "admin":
@@ -109,7 +145,7 @@ if (ss.user or {}).get("must_change_password"):
             else:
                 r = api("POST", "/auth/change-password", json={"current_password": cur, "new_password": new})
                 if r.status_code == 200:
-                    ss.token, ss.user = None, None  # all sessions end; sign in with the new password
+                    forget_session()  # all sessions end; sign in with the new password
                     st.success("Password changed. Please sign in again.")
                     st.rerun()
                 st.error(r.json().get("message", "Could not change the password"))

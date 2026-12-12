@@ -153,3 +153,13 @@ def test_personal_email_redacted_staff_email_kept():
     out = redact("mail nimal@gmail.com or the owner dilani.w@serendib.example")
     assert "nimal@gmail.com" not in out and "dilani.w@serendib.example" in out
     assert "email" not in find_sensitive("owner: dilani.w@serendib.example")
+
+
+def test_session_cap_drops_only_the_oldest():
+    from app.security.sessions import InMemorySessionStore, SessionManager
+
+    m = SessionManager(InMemorySessionStore())
+    ids = [m.create("u1") for _ in range(m.MAX_PER_USER + 1)]
+    assert m.store.count_user("u1") == m.MAX_PER_USER
+    assert m.store.get(__import__("hashlib").sha256(ids[0].encode()).hexdigest()) is None      # oldest gone
+    assert m.store.get(__import__("hashlib").sha256(ids[-1].encode()).hexdigest()) is not None  # newest kept

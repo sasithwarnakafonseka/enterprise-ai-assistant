@@ -17,7 +17,17 @@ async def current_principal(request: Request) -> Principal:
         raise AuthenticationError("missing bearer token")
     principal = verify_token(token, fingerprint(request.headers.get("user-agent")))
     structlog.contextvars.bind_contextvars(user_id=principal.user_id, role=principal.role.value)
+    # a temporary password must be changed before anything else works (enforced here, not only in the UI)
+    if request.url.path not in PASSWORD_CHANGE_ALLOWED:
+        from app.security.accounts import get_accounts
+
+        acc = get_accounts().get(principal.user_id)
+        if acc is not None and acc.must_change_password:
+            raise AuthorizationError("password change required before using the assistant")
     return principal
+
+
+PASSWORD_CHANGE_ALLOWED = {"/auth/me", "/auth/change-password", "/auth/logout"}
 
 
 def require_role(*roles: Role):

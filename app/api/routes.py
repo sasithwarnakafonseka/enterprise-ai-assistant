@@ -89,8 +89,12 @@ async def me(p: Principal = Depends(current_principal)):
 
     from app.security.knowledge import scope_for
 
+    from app.security.accounts import get_accounts
+
     scope = scope_for(p.as_dict())
+    acc = get_accounts().get(p.user_id)
     return {**p.as_dict(), "data_clearance": list(scope.levels), "knowledge": scope.as_dict(),
+            "must_change_password": bool(acc and acc.must_change_password),
             "tools": sorted(TOOL_PERMISSIONS[p.role])}
 
 

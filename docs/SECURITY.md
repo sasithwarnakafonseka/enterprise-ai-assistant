@@ -70,3 +70,12 @@ branches, hotlines, bank and SWIFT codes, transfer fees, financials) from the An
 
 Settings: `BANK_DATA_ENABLED`, `BANK_DATA_MCP_URL`, `BANK_DATA_ALLOWED_HOSTS`, `OUR_BANK_NAME`, `OUR_BANK_ALIASES`.
 All roles may use it because the data is public.
+
+## Sessions: id in the browser, everything else on the server
+
+- **Browser:** keeps only the opaque session id in the `eaa_sid` cookie (`SameSite=Strict`, `Secure` over https, at most 8 hours), so a page refresh does not sign you out. The id is random, carries no data, and the server stores only its SHA-256 hash.
+- **Server (Redis):** keeps who the user is, their role and knowledge access, the idle timeout (30 minutes) and the absolute lifetime (8 hours). All of it is checked on every request.
+- **Ending a session:** sign-out, expiry, a role change, disabling the account or "sign out everywhere" ends it on the server immediately. A leftover cookie is then useless and is cleared on the next page load.
+- **Session limit:** at most 5 sessions per user. A sixth sign-in ends the oldest session only.
+- **Temporary passwords:** the server refuses every request except "change password", "who am I" and sign-out until a temporary password is changed. A page refresh cannot skip this.
+- **Trade-off:** Streamlit cannot set an HttpOnly cookie, so page scripts could read the id. This is mitigated by `SameSite=Strict`, the short idle timeout, server-side revocation, and the absence of raw HTML rendering in the UI. In production, the HTTPS proxy can be moved to an HttpOnly cookie set by the gateway.

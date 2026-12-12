@@ -41,6 +41,7 @@ class SessionStore(Protocol):
     def delete(self, key: str) -> None: ...
     def delete_user(self, user_id: str) -> int: ...
     def count_user(self, user_id: str) -> int: ...
+    def oldest_user(self, user_id: str) -> str | None: ...
 
 
 class InMemorySessionStore:
@@ -70,6 +71,11 @@ class InMemorySessionStore:
     def count_user(self, user_id):
         with self._lock:
             return sum(1 for s in self._data.values() if s.user_id == user_id)
+
+    def oldest_user(self, user_id):
+        with self._lock:
+            mine = [(s.created, k) for k, s in self._data.items() if s.user_id == user_id]
+            return min(mine)[1] if mine else None
 
 
 class RedisSessionStore:
@@ -126,6 +132,14 @@ class RedisSessionStore:
             self.r.srem(f"user_sess:{user_id}", *stale)
         return len(keys) - len(stale)
 
+    def oldest_user(self, user_id):
+        mine = []
+        for k in self.r.smembers(f"user_sess:{user_id}"):
+            created = self.r.hget(f"sess:{k}", "created")
+            if created is not None:
+                mine.append((float(created), k))
+        return min(mine)[1] if mine else None
+
     def ping(self) -> bool:
         return bool(self.r.ping())
 
@@ -147,8 +161,11 @@ class SessionManager:
         self.store = store or InMemorySessionStore()
 
     def create(self, user_id: str, client_fp: str = "") -> str:
-        if self.store.count_user(user_id) >= self.MAX_PER_USER:
-            self.store.delete_user(user_id)  # cap concurrent sessions: oldest are dropped
+        while self.store.count_user(user_id) >= self.MAX_PER_USER:  # cap concurrent sessions: drop the OLDEST only
+            oldest = self.store.oldest_user(user_id)
+            if oldest is None:
+                break
+            self.store.delete(oldest)
         session_id = secrets.token_urlsafe(32)
         now = time.time()
         self.store.put(_key(session_id), Session(user_id, now, now, client_fp))
