@@ -49,6 +49,12 @@ class ToolPlan(BaseModel):
 
 
 def heuristic_tools(question: str, intent: str) -> ToolPlan:
+    from app.tools.bank_data import detect_topic
+
+    if found := detect_topic(question):
+        topic, kw = found
+        return ToolPlan(calls=[ToolCall(tool="our_bank_products", args={"topic": topic, **kw},
+                                        reason="our bank's public data (AnybanQ MCP)")])
     q = question.lower()
     calls: list[ToolCall] = []
     if "reindex" in q or "re-index" in q or "rebuild the index" in q:

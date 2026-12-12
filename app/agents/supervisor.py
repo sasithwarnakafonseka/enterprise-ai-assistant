@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from app.agents.base import node
 from app.agents.prompts import ROUTER, system_prompt
 from app.agents.state import AgentState
+from app.core.config import get_settings
 from app.core.events import emit
 from app.llm.provider import get_llm
 
@@ -54,6 +55,11 @@ def heuristic_route(question: str) -> RouteDecision:
     if any(k in q for k in ("reindex", "re-index", "rebuild the index", "audit log", "audit trail", "sync the nas",
                             "nas sync", "sync nas", "network share", "file server")):
         return RouteDecision(intent="admin_action", agents=["tools"], rationale="administrative operation")
+    from app.tools.bank_data import detect_topic
+
+    if detect_topic(question) and get_settings().bank_data_enabled:
+        return RouteDecision(intent="enterprise_lookup", agents=["tools"],
+                             rationale="our bank's public product data (AnybanQ MCP, our bank only)")
     research = any(k in q for k in ("summari", "recurring", "patterns", "trend", "across all", "all outage",
                                     "all incident", "root causes", "compare", "over the year", "last year"))
     numeric = any(k in q for k in ("how many", "count", "statistic", "average", "breakdown", "analy", "total"))

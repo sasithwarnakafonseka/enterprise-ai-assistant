@@ -29,11 +29,11 @@ DATA_CLEARANCE: dict[Role, list[str]] = {
 }
 
 TOOL_PERMISSIONS: dict[Role, set[str]] = {
-    Role.VIEWER: {"knowledge_search"},
-    Role.ANALYST: {"knowledge_search", "python_analysis", "employee_directory", "service_catalog", "incident_records"},
+    Role.VIEWER: {"knowledge_search", "our_bank_products"},
+    Role.ANALYST: {"knowledge_search", "our_bank_products", "python_analysis", "employee_directory", "service_catalog", "incident_records"},
     Role.ADMIN: {
-        "knowledge_search", "python_analysis", "employee_directory", "service_catalog", "incident_records",
-        "reindex_documents", "view_audit_log", "sync_nas",
+        "knowledge_search", "our_bank_products", "python_analysis", "employee_directory", "service_catalog",
+        "incident_records", "reindex_documents", "view_audit_log", "sync_nas",
     },
 }
 

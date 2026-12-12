@@ -59,6 +59,13 @@ class Settings(BaseSettings):
     rate_limit_admin: str = "50,0.5"
     max_input_chars: int = 4000
 
+    # Our bank's public product data (AnybanQ MCP). Scoped in code to OUR bank only.
+    bank_data_enabled: bool = True
+    bank_data_mcp_url: str = "https://anybanq.lk/api/mcp"
+    bank_data_allowed_hosts: str = "anybanq.lk"
+    our_bank_name: str = "Commercial Bank Of Ceylon PLC"
+    our_bank_aliases: str = "Commercial Bank,Commercial Bank of Ceylon,ComBank"
+
     # MCP / tools
     mcp_transport: str = "stdio"
     mcp_http_url: str = "http://localhost:8001/mcp"

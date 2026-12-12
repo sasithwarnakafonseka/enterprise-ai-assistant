@@ -32,7 +32,9 @@ Intents:
 - deep_research: summarise/compare/find patterns across MANY documents (e.g. "all outages last year",
   "recurring root causes") -> ["research"] (add "tools" only if numeric analysis is explicitly requested)
 - enterprise_lookup: live data from enterprise systems (people, owners, on-call, service status, live
-  incident tickets) -> ["tools"] (add "retrieval" first if documents are also needed)
+  incident tickets) -> ["tools"] (add "retrieval" first if documents are also needed). Also OUR bank's
+  public products, card offers, loan instalments, branches, hotlines, bank codes, transfer fees and
+  financials (tool our_bank_products) -> ["tools"]. Never answer about other banks.
 - analytics: compute statistics over documents -> ["retrieval", "tools"]
 - admin_action: re-index documents, audit log -> ["tools"]
 - out_of_scope: unrelated to the bank's internal knowledge -> []

@@ -63,6 +63,33 @@ def _counts(d: dict) -> str:
     return ", ".join(f"{k}: {v}" for k, v in d.items()) or "-"
 
 
+def format_bank_data(r: dict) -> str:
+    """Readable view of our bank's public data (AnybanQ MCP)."""
+    d, topic = r["data"], r["topic"]
+    head = f"**{r['bank']} · {topic.replace('_', ' ')}** _(public data from anybanq.lk, our bank only)_"
+    if isinstance(d, dict) and d.get("answer") and topic in ("customer_care", "financials", "transfer_fees"):
+        return f"{head}\n\n{d['answer']}"
+    items = next((v for v in (d.values() if isinstance(d, dict) else []) if isinstance(v, list) and v
+                  and isinstance(v[0], dict)), d if isinstance(d, list) else [])
+    if not items:
+        text = d.get("answer") if isinstance(d, dict) else None
+        return f"{head}\n\n{text or 'No matching results for our bank.'}"
+    rows = []
+    for it in items[:8]:
+        name = it.get("name") or it.get("merchant") or it.get("branch") or "-"
+        bits = [str(it[k]) for k in ("discount", "rate", "monthlyInstalment", "address", "phone", "branchCode",
+                                     "swift", "validUntil") if it.get(k) not in (None, "")]
+        if it.get("annualFeeLkr") is not None:
+            bits.append(f"annual fee LKR {it['annualFeeLkr']:,}")
+        if it.get("monthlyInstalmentLkr") is not None:
+            bits.append(f"LKR {it['monthlyInstalmentLkr']:,.0f}/month")
+        link = f" · [details]({it['url']})" if str(it.get("url", "")).startswith("https://anybanq.lk/") else ""
+        rows.append(f"- **{name}**" + (" · " + " · ".join(bits) if bits else "") + link)
+    total = d.get("total") if isinstance(d, dict) and not r.get("other_banks_removed") else None
+    more = f"\n\n_Showing {len(rows)} of {total}._" if isinstance(total, int) and total > len(rows) else ""
+    return head + "\n\n" + "\n".join(rows) + more
+
+
 def format_tool_result(tool: str, result) -> str:
     """Readable rendering of tool output for the deterministic (no-LLM) answer path."""
     try:
@@ -106,6 +133,8 @@ def format_tool_result(tool: str, result) -> str:
                     f"{' · ' + str(len(result['failed'])) + ' failed' if result['failed'] else ''}\n"
                     f"- By access level: {_counts(result['by_access_level'])}"
                     + (f"\n- Index now holds {idx['documents']} documents / {idx['chunks']} chunks" if idx else ""))
+        if tool == "our_bank_products":
+            return format_bank_data(result)
         if tool == "reindex_documents":
             return (f"**Re-index complete:** {result['documents']} documents, {result['chunks']} chunks indexed "
                     f"(local index{' + Pinecone' if result.get('pinecone') else ''}).")

@@ -78,6 +78,27 @@ async def service_catalog(args: ServiceArgs, *, user: dict, context: dict):
     return await call_mcp_tool("service_catalog", args.model_dump())
 
 
+class BankDataArgs(StrictArgs):
+    topic: Literal["products", "cards", "loans", "offers", "branches", "customer_care", "bank_codes",
+                   "transfer_fees", "financials"]
+    query: str = Field("", max_length=120)
+    town: str = Field("", max_length=60)
+    kind: str = Field("", max_length=30)
+    amount: float | None = Field(None, gt=0, le=1e10)
+    tenure_months: int | None = Field(None, ge=1, le=480)
+
+
+@tool("our_bank_products",
+      "Public data about OUR bank only (Commercial Bank of Ceylon) from the AnybanQ MCP: products, cards, "
+      "loan instalments, card offers, branches, customer care, bank codes, transfer fees, financials. "
+      "Never returns other banks.", BankDataArgs)
+async def our_bank_products(args: BankDataArgs, *, user: dict, context: dict):
+    from app.tools.bank_data import our_bank_data
+
+    return await our_bank_data(args.topic, query=args.query, town=args.town, kind=args.kind,
+                               amount=args.amount, tenure_months=args.tenure_months)
+
+
 @tool("incident_records", "MCP: live incident tracker records.", IncidentArgs)
 async def incident_records(args: IncidentArgs, *, user: dict, context: dict):
     return await call_mcp_tool("incident_records", args.model_dump())

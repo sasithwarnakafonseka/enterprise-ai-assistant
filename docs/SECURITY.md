@@ -55,3 +55,18 @@ Enforcement is layered: the levels decide which vector-store namespaces are quer
 metadata filter on the query, results are filtered again after retrieval, and the output validator removes any
 citation outside the caller's scope. The scope is read from the account store on every request, so a change applies
 to the person's next question and every change is written to the audit log.
+
+## Our bank's public data (AnybanQ MCP), scoped to our bank only
+
+The `our_bank_products` tool reads public product data (products, cards, loan instalments, card offers,
+branches, hotlines, bank and SWIFT codes, transfer fees, financials) from the AnybanQ MCP server
+(`https://anybanq.lk/api/mcp`). AnybanQ lists every Sri Lankan bank, so the "our bank only" rule is enforced in code:
+
+1. **Allow-listed upstream tools.** Only tools that take a single bank are reachable. Cross-bank rankings, best-rate tables and comparisons are not.
+2. **Forced bank argument.** The `bank` argument is always `OUR_BANK_NAME`; the model cannot pick another bank.
+3. **Result filtering.** Every item whose bank is not ours is dropped. Names must match exactly, so "Commercial Credit & Finance" is not "Commercial Bank". If a whole answer is about another bank, it is rejected.
+4. **Untrusted upstream.** The host must be on the allow-list and use https. Every text field is scanned for injected instructions. Results are size-capped, and the tool has its own circuit breaker and timeout.
+5. **Privacy.** Free text such as a search phrase or a town is redacted (card numbers, NIC, phone, email) before it leaves the bank. No customer or user identity is ever sent.
+
+Settings: `BANK_DATA_ENABLED`, `BANK_DATA_MCP_URL`, `BANK_DATA_ALLOWED_HOSTS`, `OUR_BANK_NAME`, `OUR_BANK_ALIASES`.
+All roles may use it because the data is public.
