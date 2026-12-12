@@ -27,6 +27,7 @@ def configure_tracing() -> bool:
     if enabled:
         os.environ["LANGSMITH_API_KEY"] = s.langsmith_api_key
         os.environ["LANGSMITH_PROJECT"] = s.langsmith_project
+        os.environ["LANGSMITH_ENDPOINT"] = s.langsmith_endpoint
     log.info("tracing.configured", enabled=enabled, project=s.langsmith_project)
     return enabled
 
@@ -35,7 +36,30 @@ def configure_tracing() -> bool:
 def get_client():
     from langsmith import Client
 
-    return Client(hide_inputs=redact_obj, hide_outputs=redact_obj)
+    s = get_settings()
+    return Client(api_key=s.langsmith_api_key or None, api_url=s.langsmith_endpoint,
+                  hide_inputs=redact_obj, hide_outputs=redact_obj)
+
+
+def check_langsmith() -> tuple[bool, str]:
+    """Verify the key against the configured endpoint. Never returns or logs the key."""
+    s = get_settings()
+    if not (s.langsmith_tracing and s.langsmith_api_key):
+        return False, "LANGSMITH_TRACING=true and LANGSMITH_API_KEY are not both set"
+    from langsmith import Client
+
+    try:
+        next(iter(Client(api_key=s.langsmith_api_key, api_url=s.langsmith_endpoint).list_projects(limit=1)), None)
+        return True, f"key accepted by {s.langsmith_endpoint}"
+    except Exception as exc:
+        msg = str(exc)
+        if "401" in msg or "Invalid token" in msg or "Unauthorized" in msg:
+            other = ("https://eu.api.smith.langchain.com" if "eu." not in s.langsmith_endpoint
+                     else "https://api.smith.langchain.com")
+            return False, (f"LangSmith rejected the key at {s.langsmith_endpoint}. If your LangSmith address in the "
+                           f"browser starts with eu., add LANGSMITH_ENDPOINT={other} to .env; otherwise create a new "
+                           "key (Settings -> API Keys) and paste it into .env exactly, with no spaces or quotes")
+        return False, f"could not reach LangSmith: {type(exc).__name__}"
 
 
 def tracer_callbacks() -> list:

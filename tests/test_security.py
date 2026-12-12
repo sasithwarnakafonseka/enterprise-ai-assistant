@@ -163,3 +163,15 @@ def test_session_cap_drops_only_the_oldest():
     assert m.store.count_user("u1") == m.MAX_PER_USER
     assert m.store.get(__import__("hashlib").sha256(ids[0].encode()).hexdigest()) is None      # oldest gone
     assert m.store.get(__import__("hashlib").sha256(ids[-1].encode()).hexdigest()) is not None  # newest kept
+
+
+def test_langsmith_check_reports_without_leaking_key(monkeypatch):
+    from app.core.config import get_settings
+    from app.core.observability import check_langsmith
+
+    s = get_settings()
+    monkeypatch.setattr(s, "langsmith_tracing", True)
+    monkeypatch.setattr(s, "langsmith_api_key", "lsv2_pt_secret_value_123456")
+    monkeypatch.setattr(s, "langsmith_endpoint", "http://127.0.0.1:9")  # nothing listens: unreachable
+    ok, why = check_langsmith()
+    assert not ok and "lsv2_pt_secret" not in why

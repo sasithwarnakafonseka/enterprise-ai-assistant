@@ -42,6 +42,13 @@ def main() -> int:
             print(NO + m)
         return 2
 
+    from app.core.observability import check_langsmith
+
+    ok, why = check_langsmith()  # fail fast, before the slower Pinecone load
+    print((OK if ok else NO) + "LangSmith: " + why)
+    if not ok:
+        return 1
+
     print("1. Pinecone")
     from scripts.ingest import ingest
 

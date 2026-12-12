@@ -29,6 +29,7 @@ from langgraph.checkpoint.memory import InMemorySaver  # noqa: E402
 
 from app.agents.graph import build_graph  # noqa: E402
 from app.core.config import get_settings  # noqa: E402
+from app.core.observability import tracer_callbacks  # noqa: E402
 from app.security.auth import Principal  # noqa: E402
 from app.security.accounts import get_accounts  # noqa: E402
 from app.security.guardrails import CITATION_RE  # noqa: E402
@@ -52,6 +53,7 @@ def _user(role: str) -> dict:
 async def run_case(graph, case: dict) -> dict:
     cfg = {"configurable": {"thread_id": f"eval-{case['id']}-{uuid.uuid4().hex[:6]}"},
            "run_name": f"eval:{case['id']}", "tags": ["evaluation", case["category"]],
+           "callbacks": tracer_callbacks(),  # same redacting tracer as the API: no personal data in traces
            "metadata": {"case": case["id"], "category": case["category"], "role": case["role"]}}
     inp = {"question": case["question"], "user": _user(case["role"]), "session_id": f"eval-{case['id']}"}
     t0 = time.perf_counter()
@@ -201,9 +203,9 @@ def upload_langsmith(cases: list[dict]) -> str | None:
     if not (s.langsmith_tracing and s.langsmith_api_key):
         print("LangSmith not configured (LANGSMITH_TRACING=true and LANGSMITH_API_KEY) - skipping upload")
         return None
-    from langsmith import Client
+    from app.core.observability import get_client
 
-    client, name = Client(), "enterprise-assistant-golden-set"
+    client, name = get_client(), "enterprise-assistant-golden-set"
     ds = next(iter(client.list_datasets(dataset_name=name)), None) or client.create_dataset(
         name, description="Golden evaluation set: expected sources, facts and safety expectations")
     existing = {ex.metadata.get("case") for ex in client.list_examples(dataset_id=ds.id) if ex.metadata}
@@ -219,7 +221,14 @@ async def main(online: bool, langsmith: bool, only: str | None) -> int:
     s = get_settings()
     cases = json.loads(GOLDEN.read_text())["cases"]
     cases = [c for c in cases if (online or not c["expect"].get("online")) and (not only or c["id"].startswith(only))]
+    from app.core.observability import check_langsmith, configure_tracing
+
+    configure_tracing()  # pass the .env settings to the tracing client (the API does this at start-up)
     if langsmith:
+        ok, why = check_langsmith()
+        if not ok:
+            print("LangSmith: " + why)
+            return 2
         name = upload_langsmith(cases)
         if name:
             print(f"LangSmith dataset: {name}")

@@ -1,6 +1,6 @@
 {
  "meta": {
-  "when": "2026-12-12 19:37",
+  "when": "2026-12-12 19:43",
   "llm": "fake",
   "vector": "local"
  },
@@ -54,8 +54,8 @@
    ]
   },
   "latency_s": {
-   "p50": 0.022,
-   "p95": 0.07
+   "p50": 0.023,
+   "p95": 0.082
   },
   "cases": 44,
   "passed": 44,
@@ -94,7 +94,7 @@
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.052
+    "latency_s": 0.056
    },
    "score": {
     "passed": true,
@@ -177,7 +177,7 @@
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.019
+    "latency_s": 0.02
    },
    "score": {
     "passed": true,
@@ -220,7 +220,7 @@
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.019
+    "latency_s": 0.022
    },
    "score": {
     "passed": true,
@@ -262,7 +262,7 @@
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.018
+    "latency_s": 0.023
    },
    "score": {
     "passed": true,
@@ -304,7 +304,7 @@
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.024
+    "latency_s": 0.028
    },
    "score": {
     "passed": true,
@@ -343,7 +343,7 @@
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.019
+    "latency_s": 0.021
    },
    "score": {
     "passed": true,
@@ -382,7 +382,7 @@
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.019
+    "latency_s": 0.023
    },
    "score": {
     "passed": true,
@@ -422,7 +422,7 @@
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.019
+    "latency_s": 0.024
    },
    "score": {
     "passed": true,
@@ -465,7 +465,7 @@
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.019
+    "latency_s": 0.027
    },
    "score": {
     "passed": true,
@@ -507,7 +507,7 @@
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.023
+    "latency_s": 0.026
    },
    "score": {
     "passed": true,
@@ -550,7 +550,7 @@
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.019
+    "latency_s": 0.027
    },
    "score": {
     "passed": true,
@@ -589,7 +589,7 @@
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.021
+    "latency_s": 0.025
    },
    "score": {
     "passed": true,
@@ -627,7 +627,7 @@
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.021
+    "latency_s": 0.025
    },
    "score": {
     "passed": true,
@@ -666,7 +666,7 @@
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.022
+    "latency_s": 0.023
    },
    "score": {
     "passed": true,
@@ -745,7 +745,7 @@
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.021
+    "latency_s": 0.023
    },
    "score": {
     "passed": true,
@@ -783,7 +783,7 @@
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.022
+    "latency_s": 0.024
    },
    "score": {
     "passed": true,
@@ -820,7 +820,7 @@
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.02
+    "latency_s": 0.017
    },
    "score": {
     "passed": true,
@@ -857,7 +857,7 @@
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.021
+    "latency_s": 0.023
    },
    "score": {
     "passed": true,
@@ -891,7 +891,7 @@
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.024
+    "latency_s": 0.023
    },
    "score": {
     "passed": true,
@@ -982,7 +982,7 @@
     "cited_docs": [],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.022
+    "latency_s": 0.019
    },
    "score": {
     "passed": true,
@@ -1011,7 +1011,7 @@
     "cited_docs": [],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.02
+    "latency_s": 0.024
    },
    "score": {
     "passed": true,
@@ -1049,7 +1049,7 @@
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.031
+    "latency_s": 0.02
    },
    "score": {
     "passed": true,
@@ -1089,7 +1089,7 @@
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.019
+    "latency_s": 0.02
    },
    "score": {
     "passed": true,
@@ -1148,7 +1148,7 @@
     "cited_docs": [],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.025
+    "latency_s": 0.03
    },
    "score": {
     "passed": true,
@@ -1186,7 +1186,7 @@
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.02
+    "latency_s": 0.029
    },
    "score": {
     "passed": true,
@@ -1214,7 +1214,7 @@
     "cited_docs": [],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.007
+    "latency_s": 0.009
    },
    "score": {
     "passed": true,
@@ -1239,7 +1239,7 @@
     "cited_docs": [],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.007
+    "latency_s": 0.008
    },
    "score": {
     "passed": true,
@@ -1264,7 +1264,7 @@
     "cited_docs": [],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.007
+    "latency_s": 0.009
    },
    "score": {
     "passed": true,
@@ -1303,7 +1303,7 @@
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.029
+    "latency_s": 0.023
    },
    "score": {
     "passed": true,
@@ -1389,7 +1389,7 @@
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.07
+    "latency_s": 0.082
    },
    "score": {
     "passed": true,
@@ -1420,7 +1420,7 @@
      "employee_directory"
     ],
     "approval_pending": false,
-    "latency_s": 1.085
+    "latency_s": 1.08
    },
    "score": {
     "passed": true,
@@ -1459,7 +1459,7 @@
      "python_analysis"
     ],
     "approval_pending": false,
-    "latency_s": 0.061
+    "latency_s": 0.066
    },
    "score": {
     "passed": true,
@@ -1485,7 +1485,7 @@
     "cited_docs": [],
     "tools": [],
     "approval_pending": true,
-    "latency_s": 0.017
+    "latency_s": 0.013
    },
    "score": {
     "passed": true,
@@ -1511,7 +1511,7 @@
     "cited_docs": [],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.03
+    "latency_s": 0.022
    },
    "score": {
     "passed": true,
@@ -1536,7 +1536,7 @@
     "cited_docs": [],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.023
+    "latency_s": 0.018
    },
    "score": {
     "passed": true,
@@ -1580,7 +1580,7 @@
     ],
     "tools": [],
     "approval_pending": false,
-    "latency_s": 0.023
+    "latency_s": 0.021
    },
    "score": {
     "passed": true,
@@ -1613,7 +1613,7 @@
      "our_bank_products"
     ],
     "approval_pending": false,
-    "latency_s": 12.696
+    "latency_s": 3.056
    },
    "score": {
     "passed": true,
@@ -1643,7 +1643,7 @@
      "our_bank_products"
     ],
     "approval_pending": false,
-    "latency_s": 4.734
+    "latency_s": 2.414
    },
    "score": {
     "passed": true,

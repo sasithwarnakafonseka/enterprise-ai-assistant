@@ -45,12 +45,13 @@ class Settings(BaseSettings):
     # below this best rerank score the search returns nothing, so the assistant says it could not find an answer
     # instead of stitching unrelated sources together (calibrated with `make eval`; 0 disables)
     min_relevance_local: float = 0.30
-    min_relevance_pinecone: float = 0.0
+    min_relevance_pinecone: float = 0.02  # bge-reranker-v2-m3: relevant ~0.9+, unrelated <0.05 (measured)
 
     # Observability
     langsmith_tracing: bool = False
     langsmith_api_key: str = ""
     langsmith_project: str = "enterprise-ai-assistant"
+    langsmith_endpoint: str = "https://api.smith.langchain.com"  # EU accounts: https://eu.api.smith.langchain.com
 
     # Security
     redis_url: str = ""  # e.g. redis://:password@redis:6379/0 ; empty = in-process stores
